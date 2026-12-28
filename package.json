@@ -22,7 +22,8 @@
     "format:check": "prettier --check src server scripts test",
     "bundle:worker": "wrangler deploy --dry-run",
     "build:static": "node scripts/static.mjs",
-    "test:public": "node test/public.mjs"
+    "test:public": "node test/public.mjs",
+    "test:downloads": "node test/downloads.mjs"
   },
   "dependencies": {
     "better-auth": "1.7.32",

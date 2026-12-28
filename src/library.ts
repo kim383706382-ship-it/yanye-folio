@@ -2,7 +2,8 @@ import { tasks } from './cases.ts'
 export const repo = 'https://github.com/kim383706382-ship-it/yanye-folio'
 export const issueApi = 'https://api.github.com/repos/kim383706382-ship-it/yanye-folio/issues'
 export const author = 'kim383706382-ship-it'
-export const ldRef = '426341799235ab9c136dc27edbe60b5b0fde6a65'
+import { ldRef } from './release.ts'
+export { ldRef }
 export const ldRepo = 'https://github.com/' + author + '/ld_skill'
 export const ldRaw = 'https://raw.githubusercontent.com/' + author + '/ld_skill/' + ldRef
 export const ldZip = 'https://codeload.github.com/' + author + '/ld_skill/zip/' + ldRef

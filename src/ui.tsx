@@ -17,7 +17,8 @@ import {
   Star,
 } from 'lucide-react'
 import { apiRoot, request, useApp, useWork, routeLink } from './core'
-import { urlOK } from './library'
+import { urlOK, ldZip } from './library'
+import { releaseDir, archiveName } from './release'
 export function Brand() {
   return (
     <a className="brand" href="#/" aria-label="研页 Folio 首页">
@@ -505,6 +506,12 @@ export function DownloadLink({
       {label}
     </>
   )
+  if (href === ldZip && import.meta.env.VITE_FOLIO_DIRECT === 'yes')
+    return (
+      <a className={cls} href={releaseDir + archiveName} download={archiveName}>
+        {inner}
+      </a>
+    )
   if (href.startsWith(apiRoot + '/api/public/') || href.startsWith('/api/'))
     return (
       <a href={href} className={cls} download>

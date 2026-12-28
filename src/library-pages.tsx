@@ -42,6 +42,7 @@ import { tasks } from './cases'
 import {
   dateText,
   topics,
+  ldZip,
   ldRepo,
   ldRef,
   notices,
@@ -700,6 +701,11 @@ export function Install() {
           <p className="prose">当前收录版本 {s.version}。请先查看来源和说明，再下载完整压缩包。</p>
           <div className="actions">
             {s.download && <DownloadLink href={s.download} primary label="下载 ZIP 安装包" />}
+            {s.download === ldZip && import.meta.env.VITE_FOLIO_DIRECT === 'yes' && (
+              <External href={ldZip} className="btn">
+                GitHub 备用下载
+              </External>
+            )}
             <SourceLink href={s.source} label="检查项目来源" />
           </div>
         </Section>

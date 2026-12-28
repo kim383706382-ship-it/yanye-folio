@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
+import { fileHashes, releaseFile } from './release'
 import { author, ldRef, ldRaw, ldZip } from './library'
 import { Alert, Button, External } from './ui'
 import { useWork } from './core'
@@ -11,8 +12,10 @@ async function original(href: string) {
   if (!href.startsWith(ldRaw + '/')) throw Error('无法核对模板来源。')
   const file = href.slice(ldRaw.length + 1)
   const api = sourceApi + file + '?ref=' + ldRef
+  if (!Object.hasOwn(fileHashes, file)) throw Error('这个版本的文件还没有通过校验。')
+  const mirrors = import.meta.env.VITE_FOLIO_DIRECT === 'yes' ? [releaseFile(file)] : []
   const image = href.endsWith('.png')
-  for (const url of [api, href]) {
+  for (const url of [...mirrors, api, href]) {
     try {
       const r = await fetch(url, {
         headers: url === api ? sourceHeaders : {},
@@ -24,6 +27,9 @@ async function original(href: string) {
       if (!r.ok) continue
       const data = await r.arrayBuffer()
       if (data.byteLength > 3_000_000) continue
+      const sha = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
+      const actual = Array.from(sha, (x) => x.toString(16).padStart(2, '0')).join('')
+      if (actual !== fileHashes[file]) continue
       const signature = image ? [137, 80, 78, 71, 13, 10, 26, 10] : [80, 75, 3, 4]
       const head = new Uint8Array(data)
       if (!signature.every((byte, i) => head[i] === byte)) continue
@@ -34,10 +40,10 @@ async function original(href: string) {
           : 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
       return new Blob([data], { type: mime })
     } catch {
-      /* Try the other GitHub content endpoint. */
+      /* Try the remaining verified sources. */
     }
   }
-  throw Error('暂时无法连接 GitHub 文件服务。可从同一版完整安装包中取得模板。')
+  throw Error('暂时无法取得通过校验的模板。可从同一版完整安装包中取得模板。')
 }
 function load(href: string) {
   let entry = cached.get(href)

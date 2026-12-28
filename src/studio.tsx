@@ -219,7 +219,17 @@ function Blurb({ skill: s }: { skill: Skill }) {
     </form>
   )
 }
-function SubmitVersion({ base, initial, draftId }: { base?: Skill; initial: Skill; draftId: string }) {
+function SubmitVersion({
+  base,
+  initial,
+  draftId,
+  offline = false,
+}: {
+  base?: Skill
+  initial: Skill
+  draftId: string
+  offline?: boolean
+}) {
   const { catalog, user, toast, refresh } = useApp(),
     { busy, error, run } = useWork(),
     [d, set] = useState<Skill>(() => ({ ...blank, ...initial }))
@@ -229,12 +239,58 @@ function SubmitVersion({ base, initial, draftId }: { base?: Skill; initial: Skil
     [busyText, stage] = useState('')
   const [method, choose] = useState('链接'),
     [saved, save] = useState(false)
-  const existing = !!(base || user!.versions.some((v) => v.project === draftId))
+  const existing = !!(base || user?.versions.some((v) => v.project === draftId))
   const update = (patch: Partial<Skill>) => {
     set((old) => ({ ...old, ...patch }))
     save(false)
   }
+  const exportDraft = () => {
+    const name = cleanSlug.test(d.id) ? d.id : 'new'
+    const record = {
+      schema: 'folio-project/1',
+      id: d.id,
+      ...Object.fromEntries(
+        Object.keys(fieldLabels)
+          .filter((k) => k !== 'file')
+          .map((k) => [k, d[k as keyof Skill]]),
+      ),
+    }
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' }),
+    )
+    const a = document.createElement('a')
+    a.download = 'folio-' + name + '.json'
+    a.href = url
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+  }
+  const importDraft = async (f: File) => {
+    if (!f.name.toLowerCase().endsWith('.json') || f.size > 96000)
+      throw Error('请选择研页导出的 JSON 草稿。')
+    const data = JSON.parse(await f.text())
+    if (data?.schema !== 'folio-project/1' || typeof data.id !== 'string' || !Array.isArray(data.topics))
+      throw Error('这不是可读取的研页草稿。')
+    if (existing && data.id !== d.id) throw Error('草稿属于其他项目。')
+    const copy = Object.fromEntries(
+      Object.keys(fieldLabels)
+        .filter((k) => k !== 'file' && typeof data[k] === 'string')
+        .map((k) => [k, data[k].slice(0, 2500)]),
+    )
+    set({
+      ...blank,
+      ...copy,
+      id: data.id.slice(0, 54),
+      topics: topics.filter((x) => data.topics.includes(x)),
+    })
+    choose('链接')
+    agree(false)
+    save(false)
+    toast('已读取本机草稿，提交前请核对内容。')
+  }
   const submit = async () => {
+    if (offline) return exportDraft()
     try {
       if (!cleanSlug.test(d.id) || d.id === 'new') throw Error('请填写合规的项目短名。')
       if (!d.topics.length) throw Error('请选择至少一项写作任务。')
@@ -317,7 +373,30 @@ function SubmitVersion({ base, initial, draftId }: { base?: Skill; initial: Skil
           }}
         >
           <fieldset disabled={busy}>
-            <h3>项目资料</h3>
+            <div className="row-between">
+              <h3>项目资料</h3>
+              {!offline && (
+                <Button className="quiet" onClick={exportDraft}>
+                  导出草稿
+                </Button>
+              )}
+            </div>
+            <details className="open-draft">
+              <summary>从本机草稿继续</summary>
+              <label className="field">
+                <span>打开研页 JSON 草稿</span>
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) void run(() => importDraft(file))
+                    e.target.value = ''
+                  }}
+                />
+                <small>读入后会替换表单文字，文件只在浏览器中读取。草稿不含安装包。</small>
+              </label>
+            </details>
             <div className="form-grid">
               {field('name', 64, '读者看到的项目名称', 0, 2)}
               <label className="field">
@@ -390,30 +469,45 @@ function SubmitVersion({ base, initial, draftId }: { base?: Skill; initial: Skil
             {field('prompt', 2200, '一条可以实际试用的 Skill 指令', 4, 3)}
             {field('use', 1600, '如何验证安装和实际结果', 3, 0)}
             {field('notice', 2400, '说明这次增加或修改了什么', 4, 1)}
-            <CheckField required checked={ok} onChange={agree}>
-              我有权提交以上内容和安装材料，同意站长核验。批准后，说明和可公开下载的版本将独立保留，直到下架。
-            </CheckField>
-            <Alert text={error} />
-            <div className="actions">
-              <Button className="primary" type="submit" disabled={!ok} busy={busy}>
-                <Send size={16} />
-                {busyText || '提交审核'}
-              </Button>
-              <Button
-                onClick={() =>
-                  run(async () => {
-                    await request('/drafts', { id: draftId, data: { ...d, file: undefined } })
-                    await refresh()
-                    save(true)
-                    toast('已保存私人草稿。')
-                  })
-                }
-                disabled={busy}
-              >
-                <Save size={15} />
-                {saved ? '草稿已保存' : '保存草稿'}
-              </Button>
-            </div>
+            {offline ? (
+              <>
+                <p className="note">本地草稿不会自动提交。请下载保存，工作区开放后可直接导入。</p>
+                <Alert text={error} />
+                <div className="actions">
+                  <Button className="primary" onClick={exportDraft}>
+                    <Download size={16} />
+                    下载本机草稿
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <CheckField required checked={ok} onChange={agree}>
+                  我有权提交以上内容和安装材料，同意站长核验。批准后，说明和可公开下载的版本将独立保留，直到下架。
+                </CheckField>
+                <Alert text={error} />
+                <div className="actions">
+                  <Button className="primary" type="submit" disabled={!ok} busy={busy}>
+                    <Send size={16} />
+                    {busyText || '提交审核'}
+                  </Button>
+                  <Button
+                    onClick={() =>
+                      run(async () => {
+                        await request('/drafts', { id: draftId, data: { ...d, file: undefined } })
+                        await refresh()
+                        save(true)
+                        toast('已保存私人草稿。')
+                      })
+                    }
+                    disabled={busy}
+                  >
+                    <Save size={15} />
+                    {saved ? '草稿已保存' : '保存草稿'}
+                  </Button>
+                </div>
+              </>
+            )}
           </fieldset>
         </form>
       </div>
@@ -427,10 +521,17 @@ function SubmitVersion({ base, initial, draftId }: { base?: Skill; initial: Skil
           <dt>重要变更</dt>
           <dd>新版、命令、指令、外链或安装包的改动需要复审。等待期间保留上次获批的下载。</dd>
         </dl>
-        <Link to="me?tab=studio" className="side-link">
-          我的项目和草稿
-          <ChevronRight size={16} />
-        </Link>
+        {offline ? (
+          <Link to="skills" className="side-link">
+            返回 Skill 广场
+            <ChevronRight size={16} />
+          </Link>
+        ) : (
+          <Link to="me?tab=studio" className="side-link">
+            我的项目和草稿
+            <ChevronRight size={16} />
+          </Link>
+        )}
       </aside>
     </div>
   )
@@ -551,6 +652,23 @@ function StudioBody({ id, params }: { id: string; params: URLSearchParams }) {
   )
 }
 export default function Studio({ id, params }: { id: string; params: URLSearchParams }) {
+  const { status, catalog } = useApp()
+  if (
+    id === 'new' &&
+    (status === 'static' || status === 'error' || (status === 'ready' && !catalog.access.posting))
+  )
+    return (
+      <>
+        <Back title="作者入驻" href="skills" name="Skill 广场" />
+        <Banner
+          title="准备项目草稿"
+          kicker="作者入驻"
+          intro="站内提交暂未开放。你可以先填写项目资料，也可以从 GitHub 导入。草稿只在本机处理，之后登录即可导入并提交审核。"
+          art="sheets"
+        />
+        <SubmitVersion initial={blank} draftId="new" offline />
+      </>
+    )
   return (
     <PrivateGate posting title="创作者中心">
       <StudioBody id={id} params={params} />

@@ -1,3 +1,4 @@
+import { markPublic, readingList } from './reading-list'
 import { useEffect, useRef, useState, type ReactNode, type ComponentProps } from 'react'
 import {
   ArrowUpRight,
@@ -324,10 +325,14 @@ export function Save({
   target: string
   label?: string
 }) {
-  const { user, requireUser, refresh, toast } = useApp(),
+  const { user, requireUser, refresh, toast, status, catalog } = useApp(),
     { run, busy, error } = useWork()
-  const saved = user?.marks.some((m) => m.kind === kind && m.target === target)
-  const title = label || (kind === 'save' ? '收藏' : '关注'),
+  const guest =
+    !user &&
+    (status === 'static' || status === 'error' || (status === 'ready' && !catalog.access.posting))
+  const [local, show] = useState(readingList)
+  const saved = (guest ? local : user?.marks)?.some((m) => m.kind === kind && m.target === target)
+  const title = guest && kind === 'follow' ? '收藏作者' : label || (kind === 'save' ? '收藏' : '关注'),
     Icon = kind === 'save' ? Bookmark : UserPlus
   return (
     <>
@@ -336,6 +341,13 @@ export function Save({
         aria-pressed={!!saved}
         busy={busy}
         onClick={() => {
+          if (guest) {
+            void run(async () => {
+              show(markPublic({ target, kind }, !saved))
+              toast(saved ? '已从本机书架移除。' : '已加入本机书架。')
+            })
+            return
+          }
           if (!requireUser()) return
           void run(async () => {
             await request('/marks', { target, kind, enabled: !saved })

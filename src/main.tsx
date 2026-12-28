@@ -39,6 +39,7 @@ import './night.css'
 const Community = lazy(() => import('./community'))
 const Account = lazy(() => import('./account'))
 const Studio = lazy(() => import('./studio'))
+const Guest = lazy(() => import('./guest'))
 const Admin = lazy(() => import('./admin'))
 const entries = [
   ['skills', 'Skill 广场'],
@@ -52,6 +53,7 @@ const other = [
   ['prompts', '写作指令库'],
   ['submit', '私人投稿'],
   ['studio/new', '提交 Skill'],
+  ['shelf', '我的书架'],
   ['about', '关于研页'],
 ]
 const titles: Record<string, string> = {
@@ -71,7 +73,7 @@ const titles: Record<string, string> = {
   contributions: '社区贡献',
 }
 function Header({ page }: { page: string }) {
-  const { user, login } = useApp(),
+  const { user, login, status, catalog } = useApp(),
     [menu, set] = useState(false)
   const group =
     (
@@ -103,6 +105,12 @@ function Header({ page }: { page: string }) {
         {user ? (
           <Link to="me" className="account-link">
             {unread ? <Bell aria-label={'未读消息 ' + unread + ' 条'} size={15} /> : null}我的研页
+          </Link>
+        ) : status === 'static' ||
+          status === 'error' ||
+          (status === 'ready' && !catalog.access.github && !catalog.access.email) ? (
+          <Link to="shelf" className="account-link">
+            我的书架
           </Link>
         ) : (
           <button
@@ -151,6 +159,7 @@ function Footer() {
         </div>
         <div className="foot-links">
           <Link to="about">关于研页</Link>
+          <Link to="shelf">本机书架</Link>
           <Link to="submit">私人投稿</Link>
           <Link to="contributions">社区贡献</Link>
           <Link to="privacy">隐私与社区规则</Link>
@@ -176,6 +185,8 @@ function Screen({ route }: { route: ReturnType<typeof useRoute> }) {
   )
     return <Pending />
   switch (page) {
+    case 'shelf':
+      return <Guest />
     case 'skills':
       return <Skills params={params} />
     case 'skill':

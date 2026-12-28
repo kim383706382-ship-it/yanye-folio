@@ -154,13 +154,11 @@ try {
   await field('许可').fill('MIT')
   await field('来源').fill('https://example.org/fictional')
   await button('上传 ZIP').click()
-  await form
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'test.zip',
-      mimeType: 'application/zip',
-      buffer: Buffer.from(zipSync({ 'test/SKILL.md': strToU8('Synthetic fixture') })),
-    })
+  await form.locator('input[accept=".zip"]').setInputFiles({
+    name: 'test.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(zipSync({ 'test/SKILL.md': strToU8('Synthetic fixture') })),
+  })
   await field('安装步骤与命令').fill('无需安装，虚构案例。')
   await field('使用示例').fill('用一段虚构的材料核对。')
   await field('Skill 指令').fill('核对示例中的数字。')

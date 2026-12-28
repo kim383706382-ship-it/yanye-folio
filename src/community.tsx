@@ -1,3 +1,4 @@
+import { GitHubThreads, GitHubCompose } from './gh-forum'
 import { useEffect, useRef, useState } from 'react'
 import {
   MessageSquareText,
@@ -74,47 +75,6 @@ function AuthRecovery() {
     </p>
   )
 }
-function ExternalForum() {
-  const [issues, set] = useState<{ title: string; url: string; number: number; comments: number }[]>([])
-  useEffect(() => {
-    let active = true
-    gitFetch<any[]>(issueApi + '?state=open&per_page=24')
-      .then((r) => {
-        if (active && Array.isArray(r))
-          set(
-            r
-              .filter((x) => !x.pull_request)
-              .map((x) => ({ title: x.title, number: x.number, url: x.html_url, comments: x.comments })),
-          )
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [])
-  return (
-    <div className="panel">
-      <h3>GitHub 公开讨论</h3>
-      <p className="muted">
-        站内发布暂不可用。可以用 GitHub 账号提出公开问题、回复和功能建议。请勿附上私稿或个人资料。
-      </p>
-      {issues.map((x) => (
-        <External key={x.number} className="row-link" href={x.url}>
-          <MessageSquareText />
-          <div>
-            <strong>{x.title}</strong>
-            <small>GitHub · {x.comments} 条回复</small>
-          </div>
-          <ArrowUpRight size={14} />
-        </External>
-      ))}
-      <div className="actions">
-        <GitForum />
-        <GitForum newPost />
-      </div>
-    </div>
-  )
-}
 function Forum({ params }: { params: URLSearchParams }) {
   const { catalog, user, requireUser, status } = useApp()
   const wish = params.get('tab') === 'wish',
@@ -135,7 +95,12 @@ function Forum({ params }: { params: URLSearchParams }) {
   const route = 'forum?tab=' + (wish ? 'wish' : 'posts') + '&project=' + encodeURIComponent(project)
   const topic = (params.get('topic') || '').slice(0, 108)
   const offline = status !== 'loading' && (status !== 'ready' || !catalog.access.posting)
+  const filter = { wish, project, category, q, road }
   const open = () => {
+    if (offline) {
+      write(true)
+      return
+    }
     if (requireUser(route + '&new=1&topic=' + encodeURIComponent(topic))) write(true)
   }
   useEffect(() => {
@@ -153,14 +118,10 @@ function Forum({ params }: { params: URLSearchParams }) {
         }
         actions={
           <>
-            {offline ? (
-              <GitForum newPost title={topic} />
-            ) : (
-              <Button className="primary" onClick={open}>
-                <Plus size={17} />
-                {wish ? '许个愿' : '发起讨论'}
-              </Button>
-            )}
+            <Button className="primary" onClick={open}>
+              <Plus size={17} />
+              {wish ? '许个愿' : '发起讨论'}
+            </Button>
             <Link className="btn" to={'forum?project=' + project + (wish ? '' : '&tab=wish')}>
               {wish ? '全部讨论' : '许愿墙与路线图'}
             </Link>
@@ -173,7 +134,7 @@ function Forum({ params }: { params: URLSearchParams }) {
             <span className="eyebrow">来自改稿案例</span>
             <h3>{topic}</h3>
           </div>
-          {!offline && <Button onClick={open}>以此为题</Button>}
+          <Button onClick={open}>以此为题</Button>
         </div>
       )}
       <div className="workspace">
@@ -190,7 +151,11 @@ function Forum({ params }: { params: URLSearchParams }) {
             <Query value={q} onChange={set} placeholder="搜索标题或内容" />
           </div>
           {wish ? (
-            <Tabs names={['全部', ...stages]} value={road} onSelect={map} />
+            <Tabs
+              names={['全部', ...stages, ...(offline ? ['已关闭'] : [])]}
+              value={road}
+              onSelect={map}
+            />
           ) : (
             <Tabs names={['全部', ...categories]} value={category} onSelect={pick} />
           )}
@@ -215,7 +180,7 @@ function Forum({ params }: { params: URLSearchParams }) {
             ))}
             {status === 'loading' ? (
               <Pending />
-            ) : !items.length && (!offline || q || project || category !== '全部' || road !== '全部') ? (
+            ) : !items.length && !offline ? (
               <Empty
                 title={
                   q || category !== '全部' || road !== '全部'
@@ -233,7 +198,10 @@ function Forum({ params }: { params: URLSearchParams }) {
               </Empty>
             ) : null}
           </div>
-          {offline && <ExternalForum />}
+          {offline && <GitHubThreads filter={filter} newTopic={open} />}
+          {compose && offline && (
+            <GitHubCompose topic={topic} filter={filter} close={() => write(false)} />
+          )}
           <Section title="从改稿案例开始" sub="先看看其他研究情境中，同一个问题可以怎样处理。">
             {tasks.map((t, i) => (
               <RowLink key={i} title={t.problem} to={'case/' + i} meta={t.label} />

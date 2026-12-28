@@ -45,16 +45,18 @@ import {
   ldRepo,
   ldRef,
   notices,
+  repo,
+  author,
   library,
   prompts,
   secondary,
   type Skill,
 } from './library'
-import { useApp, navigate } from './core'
+import { useApp, navigate, gitFetch, type News } from './core'
 
 const iconMap = [BookOpen, Layers, ClipboardList, ScanText]
 export function Skills({ params }: { params: URLSearchParams }) {
-  const { catalog, requireUser } = useApp()
+  const { catalog, requireUser, status } = useApp()
   const [filter, setF] = useState(
     topics.includes(params.get('task') || '') ? params.get('task')! : '全部',
   )
@@ -77,15 +79,22 @@ export function Skills({ params }: { params: URLSearchParams }) {
         intro="按正在写的章节找工具，先看案例，再决定用哪一个。"
         art="book"
         actions={
-          <Button
-            className="primary"
-            onClick={() => {
-              if (requireUser('studio/new')) navigate('studio/new')
-            }}
-          >
-            <Plus size={17} />
-            提交 Skill
-          </Button>
+          status === 'static' || status === 'error' || (status === 'ready' && !catalog.access.posting) ? (
+            <Link className="btn primary" to="studio/new">
+              <Plus size={17} />
+              作者入驻
+            </Link>
+          ) : (
+            <Button
+              className="primary"
+              onClick={() => {
+                if (requireUser('studio/new')) navigate('studio/new')
+              }}
+            >
+              <Plus size={17} />
+              提交 Skill
+            </Button>
+          )
         }
       />
       <div className="toolbar">
@@ -731,8 +740,46 @@ export function Updates({ params }: { params: URLSearchParams }) {
   const { catalog } = useApp()
   const [f, set] = useState(params.get('project') || '')
   const focus = params.get('item')
+  const [releaseNotes, updateNotes] = useState<News[]>([])
+  useEffect(() => {
+    let active = true
+    const feeds = [
+      ['yanye-folio', ''],
+      ['ld_skill', 'ld-skill'],
+    ]
+    for (const [slug, project] of feeds) {
+      void gitFetch<any[]>(
+        'https://api.github.com/repos/' + author + '/' + slug + '/releases?per_page=10',
+      )
+        .then((list) => {
+          if (!active || !Array.isArray(list)) return
+          const news = list
+            .filter((x) => x.published_at && !x.draft && !x.prerelease)
+            .map((x) => ({
+              id: 'release-' + slug + '-' + x.id,
+              project,
+              time: Date.parse(x.published_at),
+              url: x.html_url,
+              version: x.tag_name,
+              title: x.name || x.tag_name,
+              body:
+                String(x.body || '')
+                  .trim()
+                  .slice(0, 650) || '在原始发布页查看版本信息。',
+            }))
+          updateNotes((old) => [...old, ...news])
+        })
+        .catch(() => {})
+    }
+    return () => {
+      active = false
+    }
+  }, [])
   const data = [
     ...catalog.news,
+    ...releaseNotes.filter(
+      (n) => !catalog.news.some((c) => c.project === n.project && c.version === n.version),
+    ),
     ...notices.map((r) => ({ ...r, time: new Date(r.date + 'T00:00:00+08:00').getTime() })),
   ]
     .filter((r) => !f || r.project === f)
@@ -765,7 +812,10 @@ export function Updates({ params }: { params: URLSearchParams }) {
           <article className={item.id === focus ? 'selected-news' : ''} key={item.id}>
             <time>{dateText(item.time)}</time>
             <div>
-              <div className="eyebrow">{project(item.project)}</div>
+              <div className="eyebrow">
+                {project(item.project)}
+                {item.id.startsWith('release-') ? ' · GitHub Release' : ''}
+              </div>
               <h2>{item.title}</h2>
               <p>{item.body}</p>
               <div className="actions">
@@ -786,6 +836,11 @@ export function Updates({ params }: { params: URLSearchParams }) {
           </article>
         ))}
         {!data.length && <Empty title="还没有发布记录" />}
+      </div>
+      <p className="note">GitHub 发布说明供查阅，站内安装包只随已核准的版本更新。</p>
+      <div className="actions">
+        <External href={repo + '/releases'}>研页发布记录</External>
+        <External href={ldRepo + '/releases'}>LD Skill 发布记录</External>
       </div>
     </>
   )

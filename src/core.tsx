@@ -109,6 +109,37 @@ export const apiRoot = onPages
     : location.origin
 export const staticOnly = !apiRoot
 export const cross = !!apiRoot && apiRoot !== location.origin
+// Only signal that the session changed. No profile data leaves a tab.
+const authChannel = (() => {
+  try {
+    if (!staticOnly && !cross && typeof BroadcastChannel !== 'undefined')
+      return new BroadcastChannel('folio-auth-change')
+  } catch {
+    /* Some privacy settings disable cross-tab storage. */
+  }
+  return undefined
+})()
+const authSignal = 'folio:auth-change'
+export function notifyAuthChange() {
+  if (authChannel) authChannel.postMessage('changed')
+  else if (!staticOnly && !cross)
+    try {
+      localStorage.setItem(authSignal, String(Date.now()))
+    } catch {
+      /* optional */
+    }
+}
+export function watchAuthChange(refresh: () => void) {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === authSignal && !staticOnly && !cross) refresh()
+  }
+  authChannel?.addEventListener('message', refresh)
+  window.addEventListener('storage', onStorage)
+  return () => {
+    authChannel?.removeEventListener('message', refresh)
+    window.removeEventListener('storage', onStorage)
+  }
+}
 export const toApi = (url: string) => apiRoot + '/api' + url
 export async function request<T = any>(path: string, body?: unknown, method?: string): Promise<T> {
   if (!apiRoot) throw Error('社区后台尚未连接。公开内容可正常浏览。')
@@ -179,6 +210,18 @@ export function useRoute() {
   const [page, id, sub] = pages.split('/')
   return { route, page, id, sub, params: new URLSearchParams(q) }
 }
+export function isCatalog(data: unknown): data is Catalog {
+  if (!data || typeof data !== 'object') return false
+  const candidate = data as Partial<Catalog>
+  return (
+    [candidate.projects, candidate.posts, candidate.files, candidate.news, candidate.contributors].every(
+      (list) => Array.isArray(list) && list.every((row) => !!row && typeof row === 'object'),
+    ) &&
+    ['github', 'email', 'posting', 'uploads'].every(
+      (flag) => typeof candidate.access?.[flag as keyof Catalog['access']] === 'boolean',
+    )
+  )
+}
 export function publicCatalog(data: Catalog): Catalog {
   return {
     ...data,
@@ -194,6 +237,7 @@ export type AppState = {
   user: Member | null
   status: 'loading' | 'ready' | 'static' | 'error'
   refresh: () => Promise<void>
+  rememberDraft: (owner: string, id: string, data: Skill) => void
   toast: (s: string) => void
   requireUser: (path?: string) => boolean
   login: (path?: string) => void

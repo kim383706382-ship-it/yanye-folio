@@ -23,7 +23,10 @@
     "bundle:worker": "wrangler deploy --dry-run",
     "build:static": "node scripts/static.mjs",
     "test:public": "node test/public.mjs",
-    "test:downloads": "node test/downloads.mjs"
+    "test:downloads": "node test/downloads.mjs",
+    "setup:github": "node scripts/github-setup.mjs",
+    "test:identity": "node test/identity.mjs",
+    "test:resilience": "node test/resilience.mjs"
   },
   "dependencies": {
     "better-auth": "1.7.32",
@@ -40,6 +43,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
+    "miniflare": "5.20261217.1",
     "prettier": "3.10.3",
     "typescript": "5.9.3",
     "vite": "8.4.6",

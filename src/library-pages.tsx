@@ -595,7 +595,7 @@ export function Resources() {
               <div className="eyebrow">
                 {t.type}　·　{t.cover ? 'LD Skill' : '社区共享'}
               </div>
-              <h3>{t.title}</h3>
+              <h2>{t.title}</h2>
               <p>{t.desc}</p>
             </div>
           </Link>
@@ -645,7 +645,11 @@ export function ResourceDetail({ id }: { id: string }) {
       />
       {t.cover && !failed && (
         <>
-          <button className="preview" onClick={() => set(true)} aria-label="放大模板预览">
+          <button
+            className="preview"
+            onClick={() => set(true)}
+            aria-label={'放大查看' + t.title + '预览'}
+          >
             <TemplateCover url={t.cover} alt={t.title} onFail={() => fail(true)} />
             <span>
               <Search size={15} />
@@ -659,7 +663,7 @@ export function ResourceDetail({ id }: { id: string }) {
           )}
         </>
       )}
-      {failed && <p className="muted">暂时无法载入 GitHub 预览图。可以尝试上方的模板下载。</p>}
+      {failed && <p className="muted">暂时无法载入预览图。可以尝试上方的模板下载。</p>}
       <div className="narrow">
         {t.cover ? (
           <Section title="使用建议">
@@ -788,7 +792,7 @@ export function Updates({ params }: { params: URLSearchParams }) {
     ),
     ...notices.map((r) => ({ ...r, time: new Date(r.date + 'T00:00:00+08:00').getTime() })),
   ]
-    .filter((r) => !f || r.project === f)
+    .filter((r) => !f || (f === '@site' ? !r.project : r.project === f))
     .sort((a, b) => (a.id === focus ? -1 : b.id === focus ? 1 : b.time - a.time))
   const project = (id: string) => catalog.projects.find((p) => p.id === id)?.name || '研页公告'
   return (
@@ -801,6 +805,7 @@ export function Updates({ params }: { params: URLSearchParams }) {
       <div className="toolbar">
         <select aria-label="选择项目" value={f} onChange={(e) => set(e.target.value)}>
           <option value="">所有更新</option>
+          <option value="@site">研页公告</option>
           {catalog.projects
             .filter((s) => s.kind !== 'index')
             .map((s) => (
@@ -809,7 +814,7 @@ export function Updates({ params }: { params: URLSearchParams }) {
               </option>
             ))}
         </select>
-        <Link className="text-link" to={'forum?tab=wish&project=' + f}>
+        <Link className="text-link" to={'forum?tab=wish&project=' + (f === '@site' ? '' : f)}>
           查看许愿墙与路线图
         </Link>
       </div>

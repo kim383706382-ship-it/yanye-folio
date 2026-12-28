@@ -33,7 +33,7 @@
 
 ## 参加社区
 
-公开网站支持免登录检索、案例对照、指令复制和原始项目下载。社区工作区独立部署，具体开放状态以站内提示为准。
+免登录即可检索、对照改稿案例、复制指令，下载模板和 LD 安装包。研页提供固定版本的站内下载，并保留原始项目入口。社区工作区独立部署，具体开放状态以站内提示为准。
 
 工作区未连接时也能使用以下功能。
 
@@ -71,9 +71,11 @@ npm run worker:dev
 
 ```sh
 npm test
+npm run test:identity
 npm run test:api
 npx playwright install chromium
 npm run test:browser
+npm run test:resilience
 ```
 
 [部署与站长手册](docs/operations.md) · [测试与发布核对](docs/verification.md) · [安全与数据处理](SECURITY.md)

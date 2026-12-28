@@ -1,11 +1,11 @@
 // No writes to GitHub or Cloudflare. Dynamic fixtures are intercepted only inside the local browser.
-import { chromium } from 'playwright'
+import { launch } from './engine.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 const base = process.env.FOLIO_PUBLIC_URL || 'http://127.0.0.1:4173/'
 const host = new URL(base)
 assert(['127.0.0.1', 'localhost'].includes(host.hostname) || host.protocol === 'https:')
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined })
+const browser = await launch()
 const p = await browser.newPage({
   viewport: { width: 1440, height: 900 },
   locale: 'zh-CN',

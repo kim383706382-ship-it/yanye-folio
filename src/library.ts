@@ -165,6 +165,14 @@ export const secondary = [
 ]
 export const notices = [
   {
+    id: 'folio-public',
+    project: '',
+    title: '研页开放浏览，模板和安装包可以直接下载',
+    date: '2026-12-28',
+    body: '从首页搜索写作问题，或从四个任务进入改稿案例。资源库提供文献梳理表和汇报模板，安装助手保留 GitHub 备用下载。收藏的公开条目可在本机书架找到。',
+    url: repo + '/commit/677317e7cd98441addb744c25fa10e98a8798fc3',
+  },
+  {
     id: 'ld-notes',
     project: 'ld-skill',
     title: '论文写作与文献综述分列展示',

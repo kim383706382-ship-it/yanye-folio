@@ -6,9 +6,12 @@ import {
   apiRoot,
   cross,
   initial,
+  isCatalog,
   msg,
   navigate,
   publicCatalog,
+  watchAuthChange,
+  notifyAuthChange,
   readHash,
   request,
   safeReturn,
@@ -243,10 +246,13 @@ function Root() {
     ])
     if (id !== rev.current) return
     if (profile.status === 'fulfilled') setUser(profile.value.user)
-    if (pub.status === 'fulfilled' && Array.isArray(pub.value.projects)) {
+    if (pub.status === 'fulfilled' && isCatalog(pub.value)) {
       setCatalog(publicCatalog(pub.value))
       setStatus('ready')
-    } else setStatus('error')
+    } else {
+      setCatalog(initial)
+      setStatus('error')
+    }
   }, [])
   useEffect(() => {
     void refresh()
@@ -256,10 +262,18 @@ function Root() {
         void refresh()
       }
     }
+    const unwatch = watchAuthChange(() => {
+      ++rev.current
+      setUser(null)
+      setStatus('loading')
+      if (/^(me|studio|submit|admin|report)([/?]|$)/.test(readHash())) navigate('')
+      void refresh()
+    })
     const onOnline = () => void refresh()
     window.addEventListener('pageshow', onShow)
     window.addEventListener('online', onOnline)
     return () => {
+      unwatch()
       window.removeEventListener('pageshow', onShow)
       window.removeEventListener('online', onOnline)
     }
@@ -286,6 +300,13 @@ function Root() {
     user,
     status,
     refresh,
+    rememberDraft: (owner, id, data) => {
+      setUser((current) =>
+        current?.id === owner
+          ? { ...current, drafts: [{ id, data }, ...current.drafts.filter((d) => d.id !== id)] }
+          : current,
+      )
+    },
     toast,
     login,
     go: navigate,
@@ -297,6 +318,7 @@ function Root() {
     logout: async () => {
       try {
         await request('/auth/sign-out', {})
+        notifyAuthChange()
         ++rev.current
         setUser(null)
         navigate('')

@@ -1011,7 +1011,12 @@ aside .btn {
 .card-content {
   padding: 25px;
 }
-.card-content h3 {
+.card-content h2,
+.panel .notice-heading {
+  font-size: clamp(19px, 2vw, 22px);
+  font-weight: bold;
+}
+.card-content h2 {
   margin-top: 7px;
 }
 .card-content p {
@@ -1126,6 +1131,7 @@ aside .btn {
 .panel + .section {
   margin-top: 18px;
 }
+.panel .notice-heading + p,
 .panel h3 + p,
 .message h3 + p {
   margin-top: 8px;

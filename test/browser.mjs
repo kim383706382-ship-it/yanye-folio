@@ -1,4 +1,4 @@
-import { chromium } from 'playwright'
+import { launch } from './engine.mjs'
 import assert from 'node:assert/strict'
 import { inbox } from './inbox.mjs'
 import { zipSync, strToU8 } from 'fflate'
@@ -8,7 +8,7 @@ const site = origin + '/#/'
 const output = process.env.FOLIO_SHOTS || 'test-results/folio'
 await mkdir(output, { recursive: true })
 const mail = await inbox()
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined })
+const browser = await launch()
 const errors = []
 const seq = String(Date.now()).slice(-7)
 let p
@@ -20,6 +20,16 @@ async function user(width, height) {
   })
   const page = await context.newPage()
   page.setDefaultTimeout(6500)
+  page.on('requestfailed', (r) => {
+    const path = new URL(r.url()).pathname
+    if (path.startsWith('/api/') && r.failure()?.errorText !== 'net::ERR_ABORTED')
+      console.error('Test request failed', path, r.failure()?.errorText)
+  })
+  page.on('response', (r) => {
+    const path = new URL(r.url()).pathname
+    if (path.startsWith('/api/') && r.status() >= 500)
+      console.error('Test endpoint unavailable', path, r.status())
+  })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (m.type() === 'error' && !m.text().includes('Failed to load resource'))
@@ -43,6 +53,7 @@ async function login(address) {
   await p.locator('.signin input[type=checkbox]').check()
   await button('获取验证码').click()
   await field('邮箱验证码').waitFor()
+  await shot('login-test')
   const otp = mail.codes.get(address)
   assert(!!otp)
   await field('邮箱验证码').fill(otp)
@@ -87,6 +98,7 @@ try {
   await p.waitForURL('**/#/thread/*')
   await text(topic).waitFor()
   const thread = p.url()
+  await shot('thread-test')
   await go('submit')
   await field('主题').fill('虚构测试来稿 ' + seq)
   await field('给站长的留言').fill('这是一封本地测试来稿，仅模板可公开。')
@@ -101,6 +113,7 @@ try {
   await button('发送私人投稿').click()
   await link('查看我的投稿').click()
   await text('批注稿.txt').waitFor()
+  await shot('receipt-test')
   const privateUrl = await link('下载原件').getAttribute('href')
   console.log('✓ post draft, publication, file-by-file consent and private mailbox')
   const reader = await user(390, 844)
@@ -110,15 +123,27 @@ try {
   await login('reader' + seq + '@example.test')
   await p.locator('textarea').fill('测试讨论的回复。')
   await button('发布回复').click()
-  await text('测试讨论的回复。').waitFor()
+  await p.locator('.message .prose').filter({ hasText: '测试讨论的回复。' }).waitFor()
+  await p.reload()
+  await p.locator('.message .prose').filter({ hasText: '测试讨论的回复。' }).waitFor()
+  await text('回复 · 1').waitFor()
+  await shot('reader-test')
   assert.equal((await p.request.get(origin + privateUrl)).status(), 404)
   await p.goto(site + 'admin')
   await text('当前账户没有管理权限').waitFor()
   await p.goto(site + 'me')
+  const secondTab = await p.context().newPage()
+  await secondTab.goto(site + 'me')
+  await secondTab.getByRole('button', { name: '退出登录', exact: true }).first().waitFor()
+  await p.bringToFront()
   await button('退出登录').click()
+  await secondTab.bringToFront()
+  await secondTab.getByRole('button', { name: '登录', exact: true }).waitFor({ timeout: 7000 })
+  assert.equal(await secondTab.getByRole('button', { name: '退出登录', exact: true }).count(), 0)
+  await secondTab.close()
   await button('登录').waitFor()
   assert.equal((await p.request.get(origin + privateUrl)).status(), 401)
-  console.log('✓ narrow-screen response, private attachment isolation, logout')
+  console.log('✓ narrow-screen response, private attachment isolation, cross-tab logout')
   const reviewer = await user(1440, 920)
   p = reviewer
   await go('login')
@@ -164,8 +189,16 @@ try {
   await field('Skill 指令').fill('核对示例中的数字。')
   await field('发布说明').fill('第一版验证材料')
   await form.locator('fieldset > .check input').check()
+  const blockCatalog = (r) => r.abort()
+  await p.route('**/api/catalog', blockCatalog)
   await button('保存草稿').click()
   await button('草稿已保存').waitFor()
+  assert.equal(await form.locator('input[placeholder="例如 field-notes"]').inputValue(), slug)
+  assert.equal(await form.locator('input[accept=".zip"]').evaluate((el) => el.files.length), 1)
+  await p.unroute('**/api/catalog', blockCatalog)
+  const saved = await (await p.request.get(origin + '/api/member')).json()
+  assert(saved.user.drafts.some((d) => d.data.id === slug))
+  console.log('✓ saved private draft remains intact when catalog is offline')
   await button('提交审核').click()
   await p.waitForURL('**/#/studio/' + slug + '?status=1')
   await text('v1.0 正在审核').waitFor()

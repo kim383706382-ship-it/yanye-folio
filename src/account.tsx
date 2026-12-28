@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import {
   request,
+  notifyAuthChange,
   useApp,
   useWork,
   apiRoot,
@@ -97,6 +98,7 @@ function Login({ params }: { params: URLSearchParams }) {
   const attempted = useRef(false)
   async function finish() {
     await request('/consent', { consent: true })
+    notifyAuthChange()
     await refresh()
     navigate(next)
   }

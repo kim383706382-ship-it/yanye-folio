@@ -1,5 +1,5 @@
 // Use the published site or a local release build. Block every external domain.
-import { chromium } from 'playwright'
+import { launch } from './engine.mjs'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -9,7 +9,7 @@ const base = process.env.FOLIO_PUBLIC_URL || 'http://127.0.0.1:4173/'
 const site = new URL(base)
 assert(['127.0.0.1', 'localhost'].includes(site.hostname) || site.protocol === 'https:')
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined })
+const browser = await launch()
 try {
   const p = await browser.newPage({
     locale: 'zh-CN',

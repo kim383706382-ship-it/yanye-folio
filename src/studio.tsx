@@ -101,7 +101,7 @@ function ImportRelease({ value, apply }: { value: string; apply: (r: Imported) =
   return (
     <div className="panel import">
       <div className="row-between">
-        <h3>从 GitHub 导入</h3>
+        <h2 className="notice-heading">从 GitHub 导入</h2>
         <GitBranch size={20} />
       </div>
       <p className="muted">读取最近一次正式 Release。先核对，再把版本、来源和说明带入草稿。</p>
@@ -187,7 +187,7 @@ function Blurb({ skill: s }: { skill: Skill }) {
         })
       }}
     >
-      <h3>编辑公开介绍</h3>
+      <h2 className="notice-heading">编辑公开介绍</h2>
       <p className="muted">这里直接修改用途和介绍。涉及安装行为的改动请到「新版本」提交。</p>
       <label className="field">
         <span>一句话用途</span>
@@ -230,7 +230,7 @@ function SubmitVersion({
   draftId: string
   offline?: boolean
 }) {
-  const { catalog, user, toast, refresh } = useApp(),
+  const { catalog, user, toast, refresh, rememberDraft } = useApp(),
     { busy, error, run } = useWork(),
     [d, set] = useState<Skill>(() => ({ ...blank, ...initial }))
   const [ok, agree] = useState(false),
@@ -374,7 +374,7 @@ function SubmitVersion({
         >
           <fieldset disabled={busy}>
             <div className="row-between">
-              <h3>项目资料</h3>
+              <h2 className="notice-heading">项目资料</h2>
               {!offline && (
                 <Button className="quiet" onClick={exportDraft}>
                   导出草稿
@@ -494,8 +494,10 @@ function SubmitVersion({
                   <Button
                     onClick={() =>
                       run(async () => {
-                        await request('/drafts', { id: draftId, data: { ...d, file: undefined } })
-                        await refresh()
+                        if (!user) throw Error('请先登录。')
+                        const data = { ...d, file: undefined }
+                        await request('/drafts', { id: draftId, data })
+                        rememberDraft(user.id, draftId, data)
                         save(true)
                         toast('已保存私人草稿。')
                       })

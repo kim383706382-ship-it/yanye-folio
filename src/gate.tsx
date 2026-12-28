@@ -1,6 +1,16 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowUpRight, LockKeyhole, ShieldCheck } from 'lucide-react'
-import { useApp, request, useWork, readHash, navigate, apiRoot, cross, safeReturn } from './core'
+import {
+  useApp,
+  notifyAuthChange,
+  request,
+  useWork,
+  readHash,
+  navigate,
+  apiRoot,
+  cross,
+  safeReturn,
+} from './core'
 import { Banner, Button, CheckField, Alert, Pending, Link, External, Empty, Dialog } from './ui'
 import { repo } from './library'
 export function GitForum({ newPost = false, title = '' }: { newPost?: boolean; title?: string }) {
@@ -60,7 +70,7 @@ export function Unavailable() {
     { busy, run } = useWork()
   return (
     <div className="panel">
-      <h3>{status === 'error' ? '社区服务暂时无法连接' : '公开浏览已开放'}</h3>
+      <h2 className="notice-heading">{status === 'error' ? '社区服务暂时无法连接' : '公开浏览已开放'}</h2>
       <p>站内登录、投稿和发布暂不可用。现在可以下载模板、查看案例，也可以在 GitHub 提出公开建议。</p>
       <p className="note">GitHub 上的内容是公开的。私人稿件、截图和联系信息请勿发布。</p>
       <div className="actions">
@@ -108,6 +118,7 @@ export function Consent({ next }: { next: string }) {
           onClick={() =>
             run(async () => {
               await request('/consent', { consent: true })
+              notifyAuthChange()
               await refresh()
               navigate(safeReturn(next) || 'me')
             })

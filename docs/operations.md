@@ -46,12 +46,27 @@ npx wrangler deploy --keep-vars -c wrangler.production.json
 ### 登录设置
 
 - 使用 `npx wrangler secret put BETTER_AUTH_SECRET -c wrangler.production.json` 设置高熵随机值，至少 32 字符。后续登录维护时保留相同的值。
-- 为站点注册 GitHub App，主页指向 Pages，登录回调指向 `SITE_ORIGIN/api/auth/callback/github`，只读已验证邮箱，不申请代码写入或 Webhook。配置 `GITHUB_CLIENT_ID` 和 `GITHUB_CLIENT_SECRET` 两个 Worker Secret。如使用普通 OAuth App 而非 GitHub App，请按实际授权范围设置只读个人资料和邮箱。
+- 为站点注册 GitHub App，主页指向 Pages，登录回调指向 `SITE_ORIGIN/api/auth/callback/github`，只读已验证邮箱，不申请代码写入或 Webhook。配置 `GITHUB_CLIENT_ID` 和 `GITHUB_CLIENT_SECRET` 两个 Worker Secret。也可以通过下方的本机注册工具一次完成这两项配置。
 - 在 Brevo 验证发件人并确认有事务邮件发送资格，配置 `BREVO_SENDER` 和 `BREVO_API_KEY`。每个用户触发的一次性邮件使用 6 位验证码，5 分钟过期。发送次数、错误次数和地址有节流。没有配置的方式会被关闭。
 - 在生产域名以站长本人授权并核实「管理中心」。另用普通账户验证不能访问。邮箱相同的不同登录方式不自动合并，需要在已登录的个人设置中明确绑定。
 - 检查工作区的 `/api/health` 与 `/api/catalog`。前者只列开关，不能代替实际登录、邮件实收和上传验证。确认服务账户、隐私说明、数据处理、访问范围及授权符合部署条件后，再分开打开发布和附件开关，重新生成配置并部署。未完成检查时可以保留公开入口。
 
 参考文档包括 [Cloudflare 账号邮箱验证](https://developers.cloudflare.com/fundamentals/user-profiles/verify-email-address/)、[Wrangler Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)、[GitHub 应用注册](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) 和 [Brevo 事务邮件](https://developers.brevo.com/docs/send-a-transactional-email)。
+
+### 在本机注册 GitHub 登录
+
+在生产 Worker 已部署、`BETTER_AUTH_SECRET` 已设置且尚未绑定 GitHub 时运行。命令中的网址改为站点真实首页，保留最后的斜杠。
+
+```sh
+npm run setup:github -- https://example.github.io/yanye-folio/ --open
+```
+
+1. 该命令在本机开启一次性注册页面。GitHub 会显示应用名称和权限。在 GitHub 本人页面核对站长账号，只读邮箱，无仓库写入，确认无误后点击创建。名称已被占用时可在 GitHub 页面改名。
+2. 浏览器会自动返回本机。工具核对回调来源、状态、浏览器会话、数字账号和权限，仅将客户端 ID 与密钥经 Wrangler 标准输入写入工作区。不会把应用私钥写入项目。临时页面 45 分钟后关闭，勿转发链接。
+3. 若 GitHub 已经创建应用但配置未完成，先去开发者设置核对现有应用。必要时重新生成客户端密钥，用 `wrangler secret put` 逐项配置。请勿多次重复创建应用。
+4. 正式开放前，以站长和普通账号分别测试「登录后返回原页」「取消授权」「退出后重新进入」和「访问管理中心」。
+
+相关步骤可查阅 [GitHub App 注册清单](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)。
 
 ## 日常操作
 

@@ -1,0 +1,46 @@
+{
+  "name": "yanye-folio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "研页 Folio · 管理学论文写作 Skill 开源社区",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "worker:dev": "wrangler dev --local --ip 127.0.0.1",
+    "test": "node --test test/*.test.mjs",
+    "test:api": "node test/api.mjs",
+    "test:browser": "node test/browser.mjs",
+    "local:setup": "node scripts/local.mjs",
+    "format:check": "prettier --check src server scripts test",
+    "bundle:worker": "wrangler deploy --dry-run",
+    "build:static": "node scripts/static.mjs"
+  },
+  "dependencies": {
+    "better-auth": "1.7.32",
+    "fflate": "0.8.4",
+    "hono": "5.0.6",
+    "lucide-react": "1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "wrangler": "4.177.0"
+  }
+}

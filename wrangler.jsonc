@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "yanye-folio",
+  "main": "server/index.ts",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev":true,
+  "preview_urls":false,
+  "minify":true,
+  "upload_source_maps":false,
+  "assets": {"directory":"./dist","binding":"ASSETS","run_worker_first":["/api/*"],"not_found_handling":"single-page-application"},
+  "d1_databases":[{"binding":"DB","database_name":"yanye-folio","database_id":"00000000-0000-4000-8000-000000000000","migrations_dir":"migrations"}],
+  "kv_namespaces":[{"binding":"FILES","id":"00000000000000000000000000000000"}],
+  "vars":{"SITE_ORIGIN":"http://127.0.0.1:8787","PAGES_ORIGIN":"http://127.0.0.1:4173","POSTING_ENABLED":"false","UPLOADS_ENABLED":"false"}
+}

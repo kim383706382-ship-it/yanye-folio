@@ -1733,3 +1733,13 @@ dialog.wide {
     min-height: 42px;
   }
 }
+.preview:not(:has(img)) {
+  min-height: 240px;
+}
+.preview:not(:has(img)):before {
+  content: '载入预览…';
+  color: var(--soft);
+}
+.preview:not(:has(img)) span {
+  visibility: hidden;
+}

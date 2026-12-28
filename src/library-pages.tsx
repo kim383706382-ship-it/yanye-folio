@@ -1,3 +1,4 @@
+import { TemplateDownload, TemplateCover } from './upstream'
 import { useEffect, useState } from 'react'
 import {
   ArrowUpRight,
@@ -578,13 +579,7 @@ export function Resources() {
                 {t.id === 'ppt' ? <Presentation size={38} /> : <FilesArt />}
                 <span>{t.type}</span>
               </div>
-              {t.cover && (
-                <img
-                  src={t.cover}
-                  alt={t.title + '预览'}
-                  onError={(e) => (e.currentTarget.hidden = true)}
-                />
-              )}
+              {t.cover && <TemplateCover url={t.cover} alt={t.title + '预览'} />}
             </div>
             <div className="card-content">
               <div className="eyebrow">
@@ -628,7 +623,11 @@ export function ResourceDetail({ id }: { id: string }) {
         art="none"
         actions={
           <>
-            <DownloadLink href={t.href} label={'下载 ' + t.type} primary />
+            {t.cover ? (
+              <TemplateDownload url={t.href} label={'下载 ' + t.type} />
+            ) : (
+              <DownloadLink href={t.href} label={'下载 ' + t.type} primary />
+            )}
             <Save target={'resource/' + id} />
             {t.source && <SourceLink href={t.source} label="使用说明" />}
           </>
@@ -637,7 +636,7 @@ export function ResourceDetail({ id }: { id: string }) {
       {t.cover && !failed && (
         <>
           <button className="preview" onClick={() => set(true)} aria-label="放大模板预览">
-            <img src={t.cover} alt={t.title} onError={() => fail(true)} />
+            <TemplateCover url={t.cover} alt={t.title} onFail={() => fail(true)} />
             <span>
               <Search size={15} />
               放大查看
@@ -645,12 +644,12 @@ export function ResourceDetail({ id }: { id: string }) {
           </button>
           {view && (
             <Dialog wide title={t.title} onClose={() => set(false)}>
-              <img className="full-preview" src={t.cover} alt={t.title + '大图'} />
+              <TemplateCover className="full-preview" url={t.cover} alt={t.title + '大图'} />
             </Dialog>
           )}
         </>
       )}
-      {failed && <p className="muted">暂时无法载入 GitHub 预览图。可通过上方原始文件链接下载。</p>}
+      {failed && <p className="muted">暂时无法载入 GitHub 预览图。可以尝试上方的模板下载。</p>}
       <div className="narrow">
         {t.cover ? (
           <Section title="使用建议">

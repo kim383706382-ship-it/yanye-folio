@@ -171,7 +171,14 @@ try {
     { id: expiring.id, action: 'approve', reason: '测试到期', title: '已过期' },
     409,
   )
-  assert(!(await admin.get('/admin/queue')).resources.find((x) => x.id === expiring.id))
+  const afterExpiry = await admin.get('/admin/queue')
+  assert(!afterExpiry.resources.find((x) => x.id === expiring.id))
+  for (const view of [afterExpiry, (await alice.get('/member')).user]) {
+    const row = view.submissions.flatMap((s) => s.files).find((x) => x.id === expiring.id)
+    assert.equal(row.name, '原件已到期')
+    assert.equal(row.note, '')
+    assert.equal(row.status, 'expired')
+  }
   console.log('✓ 30-day deadline and simulated expiry deny both download and pending approval')
   const zip = (version) =>
     zipSync({ 'tool/SKILL.md': strToU8('# Test ' + version + '\nFictional content') })

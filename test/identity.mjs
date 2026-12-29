@@ -1,6 +1,7 @@
 // All network calls from this disposable worker end at the local stub below.
 // No production database, provider, secret, mailbox or live origin is used.
 import assert from 'node:assert/strict'
+import { recovery } from './recovery.mjs'
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -155,7 +156,7 @@ function browser() {
           .join('; '),
         ...headers,
       },
-      body: data ? JSON.stringify(data) : undefined,
+      body: data instanceof Uint8Array ? data : data ? JSON.stringify(data) : undefined,
     })
     assert.match(r.headers.get('cache-control') || '', /no-store/, path + ' should never be cached')
     assert.equal(r.headers.get('x-content-type-options'), 'nosniff')
@@ -379,6 +380,25 @@ try {
   assert.equal((await author.member()).id, original)
   assert.equal(outgoing.filter((x) => x.startsWith('folio-example.')).length, before)
   console.log('✓ No automatic linking, same-email link, returning member and independent GitHub fallback')
+  const restoreSecret = randomBytes(40).toString('hex')
+  await recovery({
+    async fresh() {
+      await sandbox.dispose()
+      await setup({ BETTER_AUTH_SECRET: restoreSecret })
+      return { db: await sandbox.getD1Database('DB'), kv: await sandbox.getKVNamespace('FILES') }
+    },
+    async login(number) {
+      const agent = browser()
+      profile = number
+      verified = true
+      email = 'fixture' + number + '@example.test'
+      await agent.finish(await agent.start('me'))
+      const user = await agent.member()
+      assert.equal(user.admin, number === 101)
+      assert.equal((await agent.send('/consent', { consent: true })).status, 200)
+      return agent
+    },
+  })
 } finally {
   await sandbox?.dispose()
   rmSync(out, { recursive: true })

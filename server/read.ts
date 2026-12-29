@@ -19,13 +19,19 @@ const postSql =
   'SELECT p.id,p.subject,p.body,p.project,p.category,p.time,p.stage,p.resolution,p.edited,pr.uid AS authorId,pr.alias AS author,(SELECT count(*) FROM replies r WHERE r.post=p.id AND r.hidden=0) AS replies,(SELECT count(*) FROM votes v WHERE v.post=p.id) AS votes FROM posts p JOIN profiles pr ON p.owner=pr.uid WHERE p.hidden=0'
 const fileCols = 'id,name,size,type,status,shared,license,note,publicId,ref,expires'
 export function decorateFiles(files: any[]) {
-  return files.map((f) => ({
-    ...f,
-    status:
-      f.expires <= now() && ['private', 'pending', 'returned', 'staged', 'review'].includes(f.status)
-        ? 'expired'
-        : f.status,
-  }))
+  const t = now()
+  // A restored database can predate the last cleanup. Never send stale private
+  // filenames or notes, even on the first read before maintenance has run.
+  return files.map((f) => {
+    const withdrawn = f.status === 'withdrawn'
+    if (!withdrawn && f.status !== 'expired' && f.expires > t) return f
+    return {
+      ...f,
+      name: withdrawn ? '已撤回' : '原件已到期',
+      note: '',
+      status: withdrawn || f.status === 'approved' || f.status === 'published' ? f.status : 'expired',
+    }
+  })
 }
 export function decorateVersions(rows: any[]) {
   return rows.map((row) => ({ ...row, data: JSON.parse(row.data) }))

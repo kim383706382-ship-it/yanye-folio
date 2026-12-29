@@ -16,7 +16,7 @@ try {
     acceptDownloads: true,
     viewport: { width: 390, height: 844 },
   })
-  p.setDefaultTimeout(15000)
+  p.setDefaultTimeout(40000)
   const network = []
   await p.route('**/*', (r) => {
     const url = new URL(r.request().url())

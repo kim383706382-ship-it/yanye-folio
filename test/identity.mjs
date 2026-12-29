@@ -69,6 +69,11 @@ function browser() {
       },
       body: data ? JSON.stringify(data) : undefined,
     })
+    assert.match(r.headers.get('cache-control') || '', /no-store/, path + ' should never be cached')
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(r.headers.get('x-frame-options'), 'DENY')
+    assert.equal(r.headers.get('referrer-policy'), 'no-referrer')
+    assert.match(r.headers.get('vary') || '', /Origin/i)
     for (const line of r.headers.getSetCookie()) {
       const name = line.slice(0, line.indexOf('=')),
         val = line.split(';')[0].slice(name.length + 1)
@@ -136,6 +141,12 @@ try {
     await db.batch(statements.map((q) => db.prepare(q)))
   }
   const owner = browser()
+  const denied = await owner.send('/admin/queue')
+  assert.equal(denied.status, 401)
+  assert.equal(denied.headers.get('access-control-allow-origin'), null)
+  const missing = await owner.send('/thread/missing', null, { origin: pages })
+  assert.equal(missing.status, 404)
+  assert.equal(missing.headers.get('access-control-allow-origin'), pages)
   const cat = await owner.send('/catalog', null, { origin: pages })
   assert.equal(cat.headers.get('access-control-allow-origin'), pages)
   assert.deepEqual((await cat.json()).access, { github: true, email: true, uploads: true, posting: true })

@@ -19,7 +19,7 @@ async function original(href: string) {
     try {
       const r = await fetch(url, {
         headers: url === api ? sourceHeaders : {},
-        signal: AbortSignal.timeout(6500),
+        signal: AbortSignal.timeout(mirrors.includes(url) ? 18000 : 6500),
         credentials: 'omit',
         redirect: 'error',
         referrerPolicy: 'no-referrer',

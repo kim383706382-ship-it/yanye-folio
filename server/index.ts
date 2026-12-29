@@ -51,23 +51,33 @@ app.onError((err, c) => {
   if (local(c.env)) console.warn('Local API failure', c.req.path, err.name, err.message.slice(0, 160))
   return Response.json({ error: '服务暂不可用。重试前请刷新核对操作结果。' }, { status: 503 })
 })
+// Set on the final response, including errors, OAuth redirects and file streams.
+app.use('/api/*', async (c, next) => {
+  await next()
+  c.header('Cache-Control', 'private, no-store')
+  c.header('X-Content-Type-Options', 'nosniff')
+  c.header('Referrer-Policy', 'no-referrer')
+  c.header('X-Frame-Options', 'DENY')
+  c.header('Vary', 'Origin', { append: true })
+  if (publicRead(c) && c.req.header('origin') === c.env.PAGES_ORIGIN)
+    c.header('Access-Control-Allow-Origin', c.env.PAGES_ORIGIN)
+})
+function publicRead(c: Ctx) {
+  const req = c.req
+  return (
+    req.method === 'GET' &&
+    (req.path === '/api/catalog' ||
+      req.path === '/api/health' ||
+      req.path.startsWith('/api/thread/') ||
+      req.path.startsWith('/api/public/'))
+  )
+}
 app.use('/api/*', async (c, next) => {
   const req = c.req,
     env = c.env,
     origin = req.header('origin'),
     get = req.method === 'GET'
-  c.header('Cache-Control', 'private, no-store')
-  c.header('X-Content-Type-Options', 'nosniff')
-  c.header('Referrer-Policy', 'no-referrer')
-  c.header('X-Frame-Options', 'DENY')
-  c.header('Vary', 'Origin')
-  const publicRoute =
-    get &&
-    (req.path === '/api/catalog' ||
-      req.path === '/api/health' ||
-      req.path.startsWith('/api/thread/') ||
-      req.path.startsWith('/api/public/'))
-  if (publicRoute && origin === env.PAGES_ORIGIN) c.header('Access-Control-Allow-Origin', origin)
+  const publicRoute = publicRead(c)
   assert(new URL(req.url).origin === env.SITE_ORIGIN, '请从研页的正式入口访问。', 403)
   const csrf = origin === env.SITE_ORIGIN
   if (!get)

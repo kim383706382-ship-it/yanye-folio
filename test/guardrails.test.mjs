@@ -28,6 +28,26 @@ test('production origin never accepts local inbox or simulated administrator mod
   )
   assert.equal(localInbox({ ...cfg, SITE_ORIGIN: 'http://127.0.0.1:8787' }), true)
 })
+test('only configured Logto Cloud tenant origins enable hosted email', () => {
+  const config = {
+    BETTER_AUTH_SECRET: 'a'.repeat(48),
+    SITE_ORIGIN: 'https://folio.example.test',
+    LOGTO_CLIENT_ID: 'test-client',
+  }
+  for (const host of [
+    'https://domain.invalid',
+    'https://a.logto.app.evil.test',
+    'https://user@host.logto.app',
+    'https://host.logto.app/path',
+    'https://host.logto.app:7878',
+    'http://demo.logto.app',
+  ]) {
+    const active = capabilities({ ...config, LOGTO_ORIGIN: host })
+    assert.equal(active.email, false)
+    assert.equal(active.emailOrigin, undefined)
+  }
+  assert.equal(capabilities({ ...config, LOGTO_ORIGIN: 'https://demo.logto.app' }).email, true)
+})
 test('approved library entries and outbound links', () => {
   assert.ok(pinned.test(library[0].download))
   assert(library.every((x) => urlOK(x.source)))

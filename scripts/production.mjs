@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { emailHost } from '../src/contracts.ts'
 const config = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url)))
 function env(key, rx) {
   const v = process.env[key] || ''
@@ -13,6 +14,10 @@ config.vars = {
   OWNER_GITHUB_ID: env('OWNER_GITHUB_ID', /^\d+$/),
   POSTING_ENABLED: process.env.POSTING_ENABLED === 'true' ? 'true' : 'false',
   UPLOADS_ENABLED: process.env.UPLOADS_ENABLED === 'true' ? 'true' : 'false',
+}
+if (process.env.LOGTO_ORIGIN || process.env.LOGTO_CLIENT_ID) {
+  config.vars.LOGTO_ORIGIN = env('LOGTO_ORIGIN', emailHost)
+  config.vars.LOGTO_CLIENT_ID = env('LOGTO_CLIENT_ID', /^[a-zA-Z0-9_-]{6,64}$/)
 }
 writeFileSync(
   new URL('../wrangler.production.json', import.meta.url),

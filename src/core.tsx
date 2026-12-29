@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { emailHost } from './contracts'
 import { library, resources, type Skill, type Resource } from './library'
 export type Person = { id: string; name: string }
 export type Post = {
@@ -87,7 +88,7 @@ export type Catalog = {
   files: Resource[]
   news: News[]
   contributors: (Person & { total: number })[]
-  access: { email: boolean; github: boolean; uploads: boolean; posting: boolean }
+  access: { email: boolean; emailOrigin?: string; github: boolean; uploads: boolean; posting: boolean }
 }
 export const initial: Catalog = {
   projects: library,
@@ -220,6 +221,10 @@ export function isCatalog(data: unknown): data is Catalog {
     [candidate.projects, candidate.posts, candidate.files, candidate.news, candidate.contributors].every(
       (list) => Array.isArray(list) && list.every((row) => !!row && typeof row === 'object'),
     ) &&
+    (candidate.access?.emailOrigin === undefined ||
+      (candidate.access.email &&
+        typeof candidate.access.emailOrigin === 'string' &&
+        emailHost.test(candidate.access.emailOrigin))) &&
     ['github', 'email', 'posting', 'uploads'].every(
       (flag) => typeof candidate.access?.[flag as keyof Catalog['access']] === 'boolean',
     )

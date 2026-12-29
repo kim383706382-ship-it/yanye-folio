@@ -150,6 +150,10 @@ fieldset:disabled {
 .signin h2 {
   margin-bottom: 24px;
 }
+.signin .auth-intro {
+  font-size: 14px;
+  margin: -10px 0 22px;
+}
 .signin .btn {
   width: 100%;
   margin-top: 12px;

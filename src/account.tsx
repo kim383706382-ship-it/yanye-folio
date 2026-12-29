@@ -36,7 +36,7 @@ import {
   type Version,
 } from './core'
 import { dateText, sizeText, repo, author, topics } from './library'
-import { formats, maxBytes, totalBytes, licenses, statusLabels } from './contracts'
+import { formats, maxBytes, totalBytes, licenses, statusLabels, emailHost } from './contracts'
 import {
   Back,
   Alert,
@@ -72,15 +72,24 @@ function GitMark() {
     </svg>
   )
 }
-async function github(next: string, link = false) {
+async function authorize(next: string, link = false, emailOrigin?: string) {
   const r = await request(link ? '/auth/link-social' : '/auth/sign-in/social', {
-    provider: 'github',
+    provider: emailOrigin ? 'logto' : 'github',
     next,
     consent: true,
   })
   const url = new URL(r.url)
-  if (url.origin !== 'https://github.com' || url.pathname !== '/login/oauth/authorize')
-    throw Error('暂时无法打开 GitHub 授权。')
+  const target = emailOrigin ? emailOrigin + '/oidc/auth' : 'https://github.com/login/oauth/authorize'
+  if (
+    (emailOrigin && !emailHost.test(emailOrigin)) ||
+    url.username ||
+    url.password ||
+    url.origin + url.pathname !== target ||
+    url.hash ||
+    url.searchParams.get('redirect_uri') !==
+      location.origin + '/api/auth/callback/' + (emailOrigin ? 'logto' : 'github')
+  )
+    throw Error('暂时无法打开验证页面，请刷新重试。')
   location.assign(url.href)
 }
 function Login({ params }: { params: URLSearchParams }) {
@@ -93,6 +102,7 @@ function Login({ params }: { params: URLSearchParams }) {
     [wait, count] = useState(0)
   const next = safeReturn(params.get('next')) || 'me',
     access = catalog.access
+  const hosted = access.emailOrigin
   const complete = params.has('complete'),
     cancelled = new URLSearchParams(location.search).has('oauth')
   const attempted = useRef(false)
@@ -127,6 +137,9 @@ function Login({ params }: { params: URLSearchParams }) {
             </Link>
           }
         />
+        {cancelled && (
+          <p className="error">关联未完成。请使用与当前账号相同的已验证邮箱，再到个人设置重试。</p>
+        )}
         <Alert text={error} />
       </div>
     )
@@ -158,7 +171,9 @@ function Login({ params }: { params: URLSearchParams }) {
       <div className="panel signin">
         <h2>登录研页</h2>
         {cancelled && (
-          <p className="error">GitHub 授权未完成。请确认使用已验证的邮箱，或先用已有账号登录后绑定。</p>
+          <p className="error">
+            登录未完成。如果该邮箱已有账号，请用原方式登录，再到个人设置关联新方式。
+          </p>
         )}
         {complete && !user && <p className="error">未收到有效登录信息，请检查浏览器的 Cookie 设置。</p>}
         {cross ? (
@@ -170,7 +185,7 @@ function Login({ params }: { params: URLSearchParams }) {
           </>
         ) : (
           <>
-            {access.email && (
+            {access.email && !hosted && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
@@ -234,20 +249,35 @@ function Login({ params }: { params: URLSearchParams }) {
                 </Button>
               </form>
             )}
-            {!access.email && <Agreement value={ok} set={agree} />}
+            {hosted && <p className="muted auth-intro">使用邮箱验证码或 GitHub 继续，无需设置密码。</p>}
+            {(!access.email || hosted) && <Agreement value={ok} set={agree} />}
+            {hosted && (
+              <Button
+                className="primary"
+                disabled={!ok}
+                busy={busy}
+                onClick={() => run(() => authorize(next, false, hosted))}
+              >
+                <Mail size={17} /> 使用邮箱验证码
+              </Button>
+            )}
             {access.github && (
               <Button
                 className={access.email ? '' : 'primary'}
                 disabled={!ok}
                 busy={busy}
-                onClick={() => run(() => github(next))}
+                onClick={() => run(() => authorize(next))}
               >
                 <GitMark />
                 使用 GitHub 登录
               </Button>
             )}
             <p className="hint">
-              {access.email ? '首次登录将自动创建账号。' : '目前先开放 GitHub 登录，邮箱验证码尚未开放。'}
+              {hosted
+                ? '邮箱验证由 Logto 提供。首次使用请在验证页选择「注册」。已有账号可在个人设置里关联另一种登录方式。'
+                : access.email
+                  ? '首次登录将自动创建账号。'
+                  : '目前先开放 GitHub 登录，邮箱验证码尚未开放。'}
             </p>
           </>
         )}
@@ -454,11 +484,28 @@ function Profile({ member: m }: { member: Member }) {
       <div className="panel">
         <h3>登录方式</h3>
         <p className="muted">{m.email}</p>
+        {m.links.includes('logto') ? (
+          <p>邮箱验证码已关联。</p>
+        ) : catalog.access.emailOrigin ? (
+          <>
+            <p className="hint">
+              请在 Logto 验证上面的邮箱。首次使用请选择「注册」。关联后，两种方式登录都会回到这个账号。
+            </p>
+            <div className="actions">
+              <Button
+                busy={busy}
+                onClick={() => run(() => authorize('me?tab=profile', true, catalog.access.emailOrigin))}
+              >
+                <Mail size={17} /> 关联邮箱验证码
+              </Button>
+            </div>
+          </>
+        ) : null}
         {m.links.includes('github') ? (
           <p>GitHub 已关联。</p>
         ) : catalog.access.github ? (
           <div className="actions">
-            <Button busy={busy} onClick={() => run(() => github('me?tab=profile', true))}>
+            <Button busy={busy} onClick={() => run(() => authorize('me?tab=profile', true))}>
               <GitMark />
               绑定同邮箱 GitHub
             </Button>
@@ -858,8 +905,9 @@ function InfoPage({ privacy }: { privacy: boolean }) {
             </Section>
             <Section title="登录与身份">
               <p>
-                登录由社区工作区处理。邮箱登录会将地址交给邮件服务 Brevo 发送一次性验证码。GitHub
-                授权用于取得账号标识和经验证邮箱。站点使用登录会话
+                登录由社区工作区处理。选择「使用邮箱验证码」会前往 Logto 进行一次性验证码验证，Logto
+                处理邮箱与登录请求，向研页返回账号标识和已验证邮箱。如果自建站点启用了站内「获取验证码」表单，由
+                Brevo 发送邮件。选择 GitHub 登录时，研页读取账号标识和已验证邮箱。站点使用登录会话
                 Cookie，记录邮箱、关联账号、昵称和必要的会话、防滥用信息。邮箱、附件与未发布稿件不会随公开资料显示。
               </p>
               <p>
@@ -875,6 +923,7 @@ function InfoPage({ privacy }: { privacy: boolean }) {
                 <External href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">
                   GitHub 隐私说明
                 </External>
+                <External href="https://logto.io/terms/privacy-policy">Logto 隐私说明</External>
                 <External href="https://www.brevo.com/legal/privacypolicy/">Brevo 隐私说明</External>
               </div>
             </Section>

@@ -55,11 +55,24 @@ try {
   await page.getByRole('button', { name: '登录后继续', exact: true }).click()
   await page.waitForURL(worker.origin + '/#/login?next=submit', { waitUntil: 'domcontentloaded' })
   const login = page.getByRole('button', {
-    name: access.github ? '使用 GitHub 登录' : '获取验证码',
+    name: access.github ? '使用 GitHub 登录' : access.emailOrigin ? '使用邮箱验证码' : '获取验证码',
     exact: true,
   })
   await login.waitFor()
   assert(await login.isDisabled())
+  if (access.emailOrigin) {
+    assert.equal(access.email, true)
+    const email = page.getByRole('button', { name: '使用邮箱验证码', exact: true })
+    assert(await email.isDisabled())
+    assert.equal(await page.locator('input[type=email]').count(), 0)
+    const consent = page.getByRole('checkbox')
+    await consent.check()
+    assert(await email.isEnabled())
+    assert(await login.isEnabled())
+    await consent.uncheck()
+    assert(await email.isDisabled())
+    console.log('✓ Email code and GitHub choices follow consent, no credential collection on this page')
+  }
   assert.equal(await page.locator('input[type=file]').count(), 0)
   assert(
     await page.evaluate(

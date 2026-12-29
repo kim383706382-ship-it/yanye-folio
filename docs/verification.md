@@ -25,7 +25,7 @@
 
 ## 身份服务与浏览器
 
-- 完成构建后运行 `npm run test:identity`。使用临时 Worker 和内存数据库，拦截外发请求，模拟 GitHub 和 Brevo。核对授权、取消、会话 Cookie、站长身份、邮箱校验、发信失败与退出。此项不访问生产数据库，也不投递真实邮件。
+- 完成构建后运行 `npm run test:identity`。使用临时 Worker 和内存数据库，拦截外发请求，模拟 GitHub、Logto 及独立部署可选的 Brevo。核对授权、取消、会话 Cookie、站长身份、邮箱校验、发信失败与退出。再用临时密钥创建合成身份响应，核对邮箱未验证、同邮箱显式关联、不同邮箱拒绝关联、第二设备登录和邮件服务故障时的 GitHub 登录。此项不访问生产数据库，也不投递真实邮件。
 - `npm test` 还会用模拟 GitHub App 回执核对本机注册流程、站长归属、请求权限和一次性状态。
 - 安装 `npx playwright install webkit`，设置 `FOLIO_ENGINE=webkit` 后可重跑 `test:public`、`test:downloads` 与 `test:browser`。默认使用 Chromium。WebKit 引擎测试无法复现真机的完整网络、硬件键盘、系统相册或系统权限。
 

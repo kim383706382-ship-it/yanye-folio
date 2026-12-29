@@ -1,4 +1,6 @@
 import { betterAuth } from 'better-auth'
+import { genericOAuth } from 'better-auth/plugins/generic-oauth'
+import { privacyVersion } from '../src/contracts.ts'
 import { emailOTP } from 'better-auth/plugins/email-otp'
 import {
   type Ctx,
@@ -16,14 +18,17 @@ import {
   capabilities,
   Failure,
 } from './base'
-export const POLICY = '2026-12-v1'
-export function identity(e: Env, delivery?: { ok: boolean }) {
+export const POLICY = privacyVersion
+export function identity(e: Env, delivery?: { ok: boolean }, useEmailHost = false) {
   assert(e.BETTER_AUTH_SECRET && e.BETTER_AUTH_SECRET.length >= 32, '登录服务暂未启用。', 503)
   const access = capabilities(e)
+  // A mail provider outage must not block GitHub, active sessions, or public pages.
+  const emailHost = useEmailHost && access.emailOrigin
   return betterAuth({
     baseURL: e.SITE_ORIGIN,
     basePath: '/api/auth',
     appName: '研页 Folio',
+    onAPIError: { errorURL: e.SITE_ORIGIN + '/?oauth=cancelled#/login' },
     secret: e.BETTER_AUTH_SECRET,
     database: e.DB,
     trustedOrigins: [e.SITE_ORIGIN],
@@ -64,6 +69,44 @@ export function identity(e: Env, delivery?: { ok: boolean }) {
       storeAccountCookie: false,
     },
     plugins: [
+      ...(emailHost
+        ? [
+            genericOAuth({
+              config: [
+                {
+                  providerId: 'logto',
+                  name: '研页邮箱验证码',
+                  clientId: e.LOGTO_CLIENT_ID!,
+                  discoveryUrl: emailHost + '/oidc/.well-known/openid-configuration',
+                  discoveryHeaders: { Accept: 'application/json' },
+                  requireIdTokenVerification: true,
+                  tokenEndpointAuth: { method: 'none' },
+                  pkce: true,
+                  scopes: ['openid', 'email'],
+                  prompt: 'login',
+                  authorizationUrlParams: { ui_locales: 'zh-CN zh en' },
+                  accountSubject: ({ tokens, profile }) => {
+                    // Better Auth validates the ID token and binds a UserInfo response to its subject.
+                    // Require a signed identity and a verified address for registration, sign-in and linking.
+                    if (
+                      !tokens.idToken ||
+                      !profile.sub ||
+                      profile.email_verified !== true ||
+                      typeof profile.email !== 'string' ||
+                      !profile.email.includes('@')
+                    )
+                      return ''
+                    return emailHost + '/oidc#' + profile.sub
+                  },
+                  mapProfileToUser: (profile) => ({
+                    name: '研页读者',
+                    emailVerified: profile.email_verified === true,
+                  }),
+                },
+              ],
+            }),
+          ]
+        : []),
       emailOTP({
         rateLimit: { window: 60, max: 12 },
         storeOTP: 'hashed',
@@ -71,7 +114,7 @@ export function identity(e: Env, delivery?: { ok: boolean }) {
         expiresIn: 300,
         otpLength: 6,
         async sendVerificationOTP({ email, otp, type }) {
-          assert(type === 'sign-in' && access.email, '暂时无法发送验证码。', 503)
+          assert(type === 'sign-in' && access.email && !access.emailOrigin, '暂时无法发送验证码。', 503)
           if (localInbox(e)) {
             assert(email.endsWith('@example.test'), '本地测试仅使用虚构地址。')
             const r = await fetch(e.LOCAL_INBOX!, {
@@ -148,16 +191,23 @@ export async function authRoute(c: Ctx) {
     env = c.env
   const access = capabilities(env)
   const delivery = { ok: false }
-  const secure = identity(env, delivery)
-  if (path === '/callback/github' && c.req.method === 'GET' && access.github)
-    return secure.handler(c.req.raw)
+  if (
+    c.req.method === 'GET' &&
+    ((path === '/callback/github' && access.github) || (path === '/callback/logto' && access.emailOrigin))
+  ) {
+    return identity(env, delivery, path === '/callback/logto').handler(c.req.raw)
+  }
   assert(c.req.method === 'POST', '找不到这个入口。', 404)
   const b = await parseBody(c.req.raw, 4096)
   const headers = new Headers(c.req.raw.headers)
   headers.delete('content-length')
   let data: Record<string, unknown> = {}
   if (path === '/sign-in/social' || path === '/link-social') {
-    assert(access.github && b.provider === 'github', 'GitHub 登录暂未配置。', 503)
+    assert(
+      (access.github && b.provider === 'github') || (access.emailOrigin && b.provider === 'logto'),
+      '该登录方式暂未开放。',
+      503,
+    )
     assert(b.consent === true, '请确认隐私与境外处理说明。')
     if (path === '/link-social') assert(await session(c), '请先登录。', 401)
     let redirect = typeof b.next === 'string' ? b.next : 'me'
@@ -168,13 +218,13 @@ export async function authRoute(c: Ctx) {
     )
       redirect = 'me'
     data = {
-      provider: 'github',
+      provider: b.provider,
       callbackURL: env.SITE_ORIGIN + '/#/login?complete=1&next=' + encodeURIComponent(redirect),
       errorCallbackURL: env.SITE_ORIGIN + '/?oauth=cancelled#/login?next=' + encodeURIComponent(redirect),
       disableRedirect: true,
     }
   } else if (path === '/email-otp/send-verification-otp' || path === '/sign-in/email-otp') {
-    assert(access.email, '邮件登录暂未开放。', 503)
+    assert(access.email && !access.emailOrigin, '站内发信暂未开放。', 503)
     assert(b.consent === true, '请确认隐私与境外处理说明。')
     const email = (typeof b.email === 'string' ? b.email : '').trim().toLowerCase()
     assert(email.length <= 254 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email), '请检查邮箱地址。')
@@ -194,7 +244,7 @@ export async function authRoute(c: Ctx) {
     headers,
     body: JSON.stringify(data),
   })
-  const r = await secure.handler(req)
+  const r = await identity(env, delivery, data.provider === 'logto').handler(req)
   if (!r.ok) {
     if (r.status === 429) throw new Failure('请求较多，请稍后再试。', 429)
     if (path === '/sign-in/email-otp') throw new Failure('验证码无效或过期，请检查后重试。')

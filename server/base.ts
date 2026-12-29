@@ -1,4 +1,5 @@
 import type { Context } from 'hono'
+import { emailHost } from '../src/contracts.ts'
 import { library } from '../src/library.ts'
 export type Env = {
   DB: D1Database
@@ -10,6 +11,8 @@ export type Env = {
   GITHUB_CLIENT_ID?: string
   GITHUB_CLIENT_SECRET?: string
   BETTER_AUTH_SECRET?: string
+  LOGTO_ORIGIN?: string
+  LOGTO_CLIENT_ID?: string
   BREVO_API_KEY?: string
   BREVO_SENDER?: string
   POSTING_ENABLED?: string
@@ -47,12 +50,21 @@ export const local = (e: Env) =>
 export const localInbox = (e: Env) =>
   local(e) && /^http:\/\/127\.0\.0\.1:\d{4,5}\/test-otp$/.test(e.LOCAL_INBOX || '')
 export const capabilities = (e: Env) => {
-  const gmail = !!(e.BREVO_API_KEY && e.BREVO_SENDER) || localInbox(e)
+  const inbox = localInbox(e)
+  const emailOrigin =
+    !inbox &&
+    e.LOGTO_ORIGIN &&
+    emailHost.test(e.LOGTO_ORIGIN) &&
+    /^[a-zA-Z0-9_-]{6,64}$/.test(e.LOGTO_CLIENT_ID || '')
+      ? e.LOGTO_ORIGIN
+      : undefined
+  const email = !!emailOrigin || !!(e.BREVO_API_KEY && e.BREVO_SENDER) || inbox
   const github = !!(e.GITHUB_CLIENT_ID && e.GITHUB_CLIENT_SECRET)
   const ready = !!e.BETTER_AUTH_SECRET
-  const posting = e.POSTING_ENABLED === 'true' && ready && (gmail || github)
+  const posting = e.POSTING_ENABLED === 'true' && ready && (email || github)
   return {
-    email: ready && gmail,
+    email: ready && email,
+    ...(ready && emailOrigin ? { emailOrigin } : {}),
     github: ready && github,
     posting,
     uploads: posting && e.UPLOADS_ENABLED === 'true',

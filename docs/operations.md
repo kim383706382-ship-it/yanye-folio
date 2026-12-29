@@ -32,6 +32,7 @@ npx wrangler kv namespace create FOLIO_FILES
 | SITE_ORIGIN | 只填 Worker 的 HTTPS 源地址 |
 | PAGES_ORIGIN | 公开站点的源，例如 https://example.github.io 不含项目路径 |
 | OWNER_GITHUB_ID | 站长本人 GitHub 账户的数字 ID，不能使用用户名 |
+| LOGTO_ORIGIN、LOGTO_CLIENT_ID | 可选。邮箱验证码的 Logto 租户源地址和公开应用 ID，两项一起配置 |
 | POSTING_ENABLED、UPLOADS_ENABLED | 分别控制发布及附件。默认为 false，开放时设为 true |
 
 ```sh
@@ -47,11 +48,19 @@ npx wrangler deploy --keep-vars -c wrangler.production.json
 
 - 使用 `npx wrangler secret put BETTER_AUTH_SECRET -c wrangler.production.json` 设置高熵随机值，至少 32 字符。后续登录维护时保留相同的值。
 - 为站点注册 GitHub App，主页指向 Pages，登录回调指向 `SITE_ORIGIN/api/auth/callback/github`，只读已验证邮箱，不申请代码写入或 Webhook。配置 `GITHUB_CLIENT_ID` 和 `GITHUB_CLIENT_SECRET` 两个 Worker Secret。也可以通过下方的本机注册工具一次完成这两项配置。
-- 在 Brevo 验证发件人并确认有事务邮件发送资格，配置 `BREVO_SENDER` 和 `BREVO_API_KEY`。每个用户触发的一次性邮件使用 6 位验证码，5 分钟过期。发送次数、错误次数和地址有节流。没有配置的方式会被关闭。
+- 默认部署可使用下面的 Logto 托管邮箱验证。自建站点如改用站内表单，移除两项 Logto 配置，并在 Brevo 验证发件人及事务邮件资格，使用 Worker Secret 配置 `BREVO_SENDER` 和 `BREVO_API_KEY`。站内表单使用 6 位验证码，5 分钟过期。两套方案不叠加，均未配置时关闭邮箱入口。
 - 在生产域名以站长本人授权并核实「管理中心」。另用普通账户验证不能访问。邮箱相同的不同登录方式不自动合并，需要在已登录的个人设置中明确绑定。
 - 检查工作区的 `/api/health` 与 `/api/catalog`。前者只列开关，不能代替实际登录、邮件实收和上传验证。确认服务账户、隐私说明、数据处理、访问范围及授权符合部署条件后，再分开打开发布和附件开关，重新生成配置并部署。未完成检查时可以保留公开入口。
 
 参考文档包括 [Cloudflare 账号邮箱验证](https://developers.cloudflare.com/fundamentals/user-profiles/verify-email-address/)、[Wrangler Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)、[GitHub 应用注册](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) 和 [Brevo 事务邮件](https://developers.brevo.com/docs/send-a-transactional-email)。
+
+### 邮箱验证码登录
+
+1. 在 [Logto Cloud](https://cloud.logto.io/) 选择 Production 租户和 Free 方案。先核对当前免费额度、服务条款及数据地区。打开 Connectors，确认[内置邮件](https://docs.logto.io/connectors/email-connectors/built-in-email-service)已启用。发件人品牌名应与网站一致。
+2. 在 Sign-in & account 中以邮箱为唯一标识。注册时要求验证邮箱，取消创建密码。登录时启用 Verification code，取消 Password。保留注册入口。可在 Branding 调整深浅色主题。
+3. 创建第一方 Single Page App。Redirect URI 只填 `SITE_ORIGIN/api/auth/callback/logto`，其中站点源替换成生产工作区的完整 HTTPS 地址。不要加通配符。公开站与测试环境不使用这个回调。
+4. 生成生产配置前设置 `LOGTO_ORIGIN`（例如 `https://example.logto.app`，不含尾斜杠或 `/oidc`）和 `LOGTO_CLIENT_ID`（公开 App ID）。每次重新构建生产配置时保留这两项。服务器只请求 `openid email`，使用 PKCE 校验授权码，并检查签名、会话随机值与已验证的邮箱。此应用无需客户端密钥。
+5. 发布后在无痕窗口确认两个入口都受隐私同意控制。首次在验证页选「注册」，从邮箱取码。返回原工作区并核对昵称、退出与再次登录。已使用 GitHub 的用户请从「我的研页 → 个人设置」关联同邮箱，避免新建重复账号。更换租户前须先为现有用户准备迁移或备用登录方式。
 
 ### 在本机注册 GitHub 登录
 

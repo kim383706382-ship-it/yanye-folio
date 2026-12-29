@@ -140,14 +140,14 @@ code {
   position: fixed;
   top: 8px;
   left: 12px;
-  transform: translateY(-150%);
+  clip-path: inset(50%);
   z-index: 20;
   background: var(--accent);
   padding: 8px 14px;
   color: var(--bg);
 }
 .skip:focus {
-  transform: translateY(0);
+  clip-path: none;
   color: var(--bg);
 }
 .site-head,

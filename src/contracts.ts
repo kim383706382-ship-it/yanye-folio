@@ -1,4 +1,6 @@
-export const privacyVersion = '2026-12-v1'
+export const privacyVersion = '2026-12-v2'
+// Allow one HTTPS Logto Cloud tenant, without paths, credentials, ports or custom redirects.
+export const emailHost = /^https:\/\/[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.logto\.app$/
 export const stages = ['待讨论', '计划中', '进行中', '已发布', '暂缓']
 export const licenses = ['CC BY 4.0', 'CC BY-SA 4.0', 'CC0 1.0', '仅允许在研页下载和个人学习']
 export const formats = '.docx,.xlsx,.pptx,.pdf,.png,.jpg,.jpeg,.webp,.zip,.txt,.csv,.md'

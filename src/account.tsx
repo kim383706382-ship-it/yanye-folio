@@ -648,9 +648,7 @@ function Submit({ params }: { params: URLSearchParams }) {
       for (let i = 0; i < files.length; i++) {
         const f = files[i]
         stage('上传附件 ' + (i + 1) + ' / ' + files.length)
-        const saved =
-          f.uploaded ||
-          (await request<Upload>('/upload?name=' + encodeURIComponent(f.local.name), f.local))
+        const saved = f.uploaded || (await request<Upload>('/upload', f.local))
         if (!f.uploaded) update(i, { uploaded: saved })
         refs.push({ id: saved.id, shared: f.shared, license: f.license, note: f.note })
       }

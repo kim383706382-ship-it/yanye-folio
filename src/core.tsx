@@ -153,7 +153,10 @@ export async function request<T = any>(path: string, body?: unknown, method?: st
       credentials: cross ? 'omit' : 'same-origin',
       headers:
         body instanceof Blob
-          ? { 'Content-Type': 'application/octet-stream' }
+          ? {
+              'Content-Type': 'application/octet-stream',
+              ...(body instanceof File ? { 'X-Folio-Filename': encodeURIComponent(body.name) } : {}),
+            }
           : body === undefined
             ? {}
             : { 'Content-Type': 'application/json' },

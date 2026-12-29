@@ -14,13 +14,14 @@ const noUser = async (path, method = 'GET', originHeader = origin) =>
 async function signIn(local) {
   const email = local + '@example.test'
   let cookie = ''
-  const call = async (path, obj, expect = 200) => {
+  const call = async (path, obj, expect = 200, fileName = '') => {
     const bin = Buffer.isBuffer(obj) || obj instanceof Uint8Array
     const r = await fetch(origin + '/api' + path, {
       method: obj === undefined ? 'GET' : 'POST',
       headers: {
         Origin: origin,
         ...(cookie ? { cookie } : {}),
+        ...(fileName ? { 'X-Folio-Filename': encodeURIComponent(fileName) } : {}),
         'Content-Type': bin ? 'application/octet-stream' : 'application/json',
       },
       body: obj === undefined ? undefined : bin ? obj : JSON.stringify(obj),
@@ -81,9 +82,11 @@ try {
   assert.equal((await alice.get('/thread/' + p.id)).post.votes, 0)
   console.log('✓ public forum, deduplication, replies, wishlist, marks, owner checks')
   const file = async (who, name, body, purpose = 'mail', expected = 200) =>
-    who.call('/upload?purpose=' + purpose + '&name=' + encodeURIComponent(name), body, expected)
+    who.call('/upload?purpose=' + purpose, body, expected, name)
   const doc1 = Buffer.from('Private specimen ' + stamp),
     doc2 = Buffer.from('Authorized example ' + stamp)
+  await alice.call('/upload', doc1, 400)
+  await alice.call('/upload?name=file.txt', doc1, 400)
   const first = await file(alice, '匿名稿.txt', doc1),
     second = await file(alice, '模板.txt', doc2)
   await file(alice, '冒名.pdf', doc1, 'mail', 400)

@@ -110,9 +110,23 @@ try {
   await field('供读者看到的说明').fill('公开模板示例 ' + seq)
   await p.locator('fieldset > .check input').check()
   await shot('contribute')
+  const attachments = []
+  const observeUpload = (req) => {
+    const url = new URL(req.url())
+    if (url.pathname === '/api/upload') {
+      const encoded = req.headers()['x-folio-filename']
+      attachments.push([url.searchParams.has('name'), encoded ? decodeURIComponent(encoded) : ''])
+    }
+  }
+  p.on('request', observeUpload)
   await button('发送私人投稿').click()
   await link('查看我的投稿').click()
   await text('批注稿.txt').waitFor()
+  p.off('request', observeUpload)
+  assert.deepEqual(attachments, [
+    [false, '批注稿.txt'],
+    [false, '空白模板.txt'],
+  ])
   await shot('receipt-test')
   const privateUrl = await link('下载原件').getAttribute('href')
   console.log('✓ post draft, publication, file-by-file consent and private mailbox')

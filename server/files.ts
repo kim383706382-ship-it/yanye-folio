@@ -2,6 +2,7 @@ import {
   type Ctx,
   type Env,
   type Actor,
+  Failure,
   now,
   id,
   assert,
@@ -46,7 +47,19 @@ export async function upload(c: Ctx) {
     '附件为空或超过 25 MB。',
     413,
   )
-  const { name } = safeName(c.req.query('name'))
+  // A paper title may be private. Keep it out of request URLs and access logs.
+  const encodedName = c.req.header('x-folio-filename')
+  assert(
+    encodedName && encodedName.length <= 1800 && c.req.query('name') === undefined,
+    '上传页面已更新，请刷新后再选取文件。',
+  )
+  let decodedName: string
+  try {
+    decodedName = decodeURIComponent(encodedName)
+  } catch {
+    throw new Failure('请检查文件名后重新上传。')
+  }
+  const { name } = safeName(decodedName)
   await limit(e, 'upload:' + u.id, 20, 86400)
   await limit(e, 'global-upload', 320, 86400)
   const data = await c.req.arrayBuffer()

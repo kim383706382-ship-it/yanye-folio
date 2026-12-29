@@ -66,12 +66,16 @@ export function PrivateGate({
   return <>{children}</>
 }
 export function Unavailable() {
-  const { status, refresh } = useApp(),
+  const { status, refresh, catalog } = useApp(),
+    loginReady = status === 'ready' && (catalog.access.github || catalog.access.email),
     { busy, run } = useWork()
   return (
     <div className="panel">
       <h2 className="notice-heading">{status === 'error' ? '社区服务暂时无法连接' : '公开浏览已开放'}</h2>
-      <p>站内登录、投稿和发布暂不可用。现在可以下载模板、查看案例，也可以在 GitHub 提出公开建议。</p>
+      <p>
+        {loginReady ? '投稿和发布暂未开放。' : '站内登录、投稿和发布暂不可用。'}
+        现在可以下载模板、查看案例，也可以在 GitHub 提出公开建议。
+      </p>
       <p className="note">GitHub 上的内容是公开的。私人稿件、截图和联系信息请勿发布。</p>
       <div className="actions">
         <GitForum />

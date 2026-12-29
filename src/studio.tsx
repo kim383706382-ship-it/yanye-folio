@@ -299,9 +299,7 @@ function SubmitVersion({
         if (!file) throw Error('请选择含 SKILL.md 的 ZIP 文件。')
         if (file.size > maxBytes || !file.size) throw Error('ZIP 应为 25 MB 以内的非空文件。')
         stage('正在上传…')
-        const item =
-          staged ||
-          (await request<Uploaded>('/upload?purpose=package&name=' + encodeURIComponent(file.name), file))
+        const item = staged || (await request<Uploaded>('/upload?purpose=package', file))
         cache(item)
         data.file = item.id
         delete data.download

@@ -21,7 +21,7 @@ import { urlOK, ldZip } from './library'
 import { releaseDir, archiveName } from './release'
 export function Brand() {
   return (
-    <a className="brand" href="#/" aria-label="研页 Folio 首页">
+    <Link className="brand" to="" aria-label="研页 Folio 首页">
       <svg
         viewBox="0 0 42 36"
         fill="none"
@@ -36,12 +36,33 @@ export function Brand() {
       </svg>
       <b>研页</b>
       <em>Folio</em>
-    </a>
+    </Link>
   )
 }
 export function Link({ to, children, className = '', ...rest }: { to: string } & ComponentProps<'a'>) {
   return (
-    <a className={className} href={routeLink(to)} {...rest}>
+    <a
+      className={className}
+      href={routeLink(to)}
+      {...rest}
+      onClick={(event) => {
+        rest.onClick?.(event)
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.shiftKey ||
+          event.currentTarget.href !== location.href
+        )
+          return
+        // Hash navigation has no native target on an already-open chapter.
+        event.preventDefault()
+        window.scrollTo({ top: 0, behavior: 'instant' })
+        document.getElementById('main')?.focus({ preventScroll: true })
+      }}
+    >
       {children}
     </a>
   )
@@ -104,9 +125,8 @@ export function Banner({
         {kicker && <span className="eyebrow">{kicker}</span>}
         <h1>{title}</h1>
         {intro && <p>{intro}</p>}
-        {actions && <div className="actions">{actions}</div>}
       </div>
-      {art !== 'none' && <Artwork type={art} />}
+      {actions ? <div className="actions">{actions}</div> : art !== 'none' && <Artwork type={art} />}
     </div>
   )
 }

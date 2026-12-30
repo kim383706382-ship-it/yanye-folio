@@ -17,9 +17,12 @@
 | 到期 | 同上 | 核对 30 天期限。只将本地测试行置为过期，验证下载与审核被拒绝。此检查没有等待真实 30 天。 |
 | 项目更新 | 同上 | 草稿、权限、退回、修订、批准和版本回退。等待和退回期间旧版可下载，更新完成后产生消息。 |
 | 交互 | `npm run test:browser` | Chromium 自动检查键盘检索、批注、登录返回、重新加载、收藏、回复、附件授权、站长审核及安装入口。 |
+| 页面布局 | `npm run test:layout` | 检查 8 个页面在 320 至 1,920 像素之间的 32 种宽度，核对导航、正文和操作区，复测触屏菜单、案例批注、浏览器返回和筛选状态。 |
 | 静态发布 | `npm run build:static` | 无后台时，首页、项目、模板、指令、案例和外部讨论入口可用，不接受真实私稿。 |
 
 纯静态构建后，保留 `npm run preview`，另开终端运行 `npm run test:public`。该测试在独立浏览器中使用虚构的 GitHub 响应测试导入、筛选和故障处理，逐个核对四种宽度的公开页面。不会创建 Issue 或发布 Release。
+
+继续运行 `npm run test:layout` 检查页面布局。用 `FOLIO_ENGINE=webkit FOLIO_INPUT=touch npm run test:layout` 测试触屏点按和键盘切换。两种模式都可将 `FOLIO_PUBLIC_URL` 设为带末尾斜杠的正式站点地址进行只读复测。
 
 测试使用 `example.test` 地址和虚构文本。需先初始化独立本地环境，具体步骤见[站长手册](operations.md)。两套联调测试使用同一测试邮箱端口，请按顺序执行。若快速重复测试触发了请求频率限制，待限制解除后再运行。浏览器生成的本地证据放在 `test-results/`，不进入网站。
 
@@ -49,4 +52,4 @@
 
 ### 同站下载构建
 
-发布获准的固定版本时，用已核实的原版 ZIP 配置 `FOLIO_RELEASE_ARCHIVE`，在同一环境执行 `npm test`、构建与预览。再运行 `npm run test:downloads`。此测试可将 `FOLIO_PUBLIC_URL` 指向正式站点。它在本机浏览器中屏蔽外部域名，核对两个预览、Excel、PowerPoint 与 ZIP 的内容，并拦截一次下载模拟损坏文件，确认不会把它保存为模板。测试不会向网站写入数据。
+发布获准的固定版本时，用已核实的原版 ZIP 配置 `FOLIO_RELEASE_ARCHIVE`，在同一环境执行 `npm test`、构建与预览。再运行 `npm run test:downloads`。此测试可将 `FOLIO_PUBLIC_URL` 指向正式站点。它在本机浏览器中屏蔽外部域名，核对两种模板的预览，从列表和详情页分别下载 Excel 与 PowerPoint，再从安装助手下载 ZIP 并校验文件内容，并拦截一次下载模拟损坏文件，确认不会把它保存为模板。测试不会向网站写入数据。

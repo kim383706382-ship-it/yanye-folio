@@ -428,12 +428,13 @@ function SubmitVersion({
                 ))}
               </div>
             </div>
+            <h3 className="subhead">版本与许可</h3>
             <div className="form-grid">
               {field('version', 48, '例如 v1.1.0')}
               {field('license', 120, '例如 MIT 或原作者许可说明')}
             </div>
             {field('source', 1024, 'https://… 公开项目或发布说明', 0, 1, 'url')}
-            <h3 className="subhead">安装与试用</h3>
+            <h3 className="subhead">安装方式</h3>
             {catalog.access.uploads && (
               <Tabs names={['链接', '上传 ZIP']} value={method} onSelect={choose} />
             )}
@@ -463,9 +464,11 @@ function SubmitVersion({
               </label>
             )}
             {field('instructions', 2500, '请标明目录、依赖、联网行为、权限、命令和必要的备份。', 5, 3)}
+            <h3 className="subhead">示例与指令</h3>
             {field('caseText', 2000, '用虚构材料说明输入与预期输出', 4, 3)}
             {field('prompt', 2200, '一条可以实际试用的 Skill 指令', 4, 3)}
             {field('use', 1600, '如何验证安装和实际结果', 3, 0)}
+            <h3 className="subhead">发布与审核</h3>
             {field('notice', 2400, '说明这次增加或修改了什么', 4, 1)}
             {offline ? (
               <>

@@ -454,7 +454,7 @@ function AdminBody({ params }: { params: URLSearchParams }) {
         title="管理中心"
         kicker="站长工作区"
         art="library"
-        intro="先核对拟公开内容，再处理私人来稿。每次发布、退回与下架都保留操作记录。"
+        intro="审核项目和公开资源，处理私稿、举报与公告。"
         actions={
           <Button busy={busy} onClick={() => run(reload)}>
             <RefreshCw size={15} />

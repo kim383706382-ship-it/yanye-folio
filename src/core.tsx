@@ -191,6 +191,19 @@ export async function request<T = any>(path: string, body?: unknown, method?: st
     clearTimeout(timer)
   }
 }
+// Keep read-only catalogue filters in the current URL without adding a
+// history entry per keystroke or resetting focus in a search field.
+export function updateFilters(changes: Record<string, string>) {
+  const [path, query] = readHash().split('?')
+  const params = new URLSearchParams(query)
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) params.set(key, value)
+    else params.delete(key)
+  }
+  const tail = params.toString()
+  const link = routeLink(path + (tail ? '?' + tail : ''))
+  if (location.hash !== link) history.replaceState(history.state, '', link)
+}
 export function navigate(path = '') {
   location.hash = '#/' + path.replace(/^#+\/?/, '')
 }
@@ -201,10 +214,11 @@ export const readHash = () => {
 export const pathBack = () => readHash().split('?')[0]
 export const routeLink = (route: string) => '#/' + route
 export function useRoute() {
-  const [route, set] = useState(readHash)
+  const [{ route, visit }, set] = useState(() => ({ route: readHash(), visit: 0 }))
   useEffect(() => {
     const fn = () => {
-      set(readHash())
+      const next = readHash()
+      set((old) => ({ route: next, visit: old.visit + 1 }))
       window.scrollTo({ top: 0, behavior: 'instant' })
     }
     window.addEventListener('hashchange', fn)
@@ -212,7 +226,7 @@ export function useRoute() {
   }, [])
   const [pages, q] = route.split('?')
   const [page, id, sub] = pages.split('/')
-  return { route, page, id, sub, params: new URLSearchParams(q) }
+  return { route, visit, page, id, sub, params: new URLSearchParams(q) }
 }
 export function isCatalog(data: unknown): data is Catalog {
   if (!data || typeof data !== 'object') return false

@@ -24,8 +24,9 @@ try {
   await go('')
   await p.waitForFunction(
     () =>
-      document.querySelectorAll('.scene canvas').length === 5 &&
-      document.querySelector('.scene canvas').width > 300,
+      document.querySelector('.scene img')?.naturalWidth > 600 &&
+      document.querySelector('.scene canvas')?.width > 300 &&
+      document.querySelectorAll('.rs-topics a[href^="#/case/"]').length === 4,
   )
   await p.keyboard.press('/')
   const field = p.getByRole('combobox')
@@ -109,14 +110,19 @@ try {
   await p.route('https://raw.githubusercontent.com/**', (r) => r.abort('failed'))
   const pages = [
     '',
+    'cases',
+    'search',
+    'search?q=员工建言',
     'search?q=不存在的检索词',
     'skills',
     'skill/ld-skill',
+    'skill/ld-skill?view=templates',
     'skill/scientific-critical-thinking',
     'case/1',
     'case/2',
     'resources',
     'resource/excel',
+    'resource/ppt',
     'prompts',
     'install',
     'updates',

@@ -161,8 +161,8 @@ function Login({ params }: { params: URLSearchParams }) {
     <div className="sign-layout">
       <div className="sign-copy">
         <span className="eyebrow">研页 Folio</span>
-        <h1>回到你的书桌</h1>
-        <p>收藏写作工具，跟进项目更新，或与其他研究者讨论论文中难以落笔的段落。</p>
+        <h1>进入研页社区</h1>
+        <p>收藏工具、关注作者，和同行讨论论文写作。</p>
         <div className="small-benefit">
           <ShieldCheck size={20} />
           <p>浏览与下载一直免费。登录后，讨论使用昵称，私人投稿仅你和站长可见。</p>

@@ -30,7 +30,8 @@ fieldset:disabled {
   border-radius: 0 9px 9px 0;
   margin-bottom: 28px;
 }
-.callout h3 {
+.callout h2 {
+  font-size: 20px;
   margin-top: 4px;
 }
 .callout p {
@@ -460,4 +461,111 @@ fieldset:disabled {
 .external-forum .note p {
   font-size: 14px;
   color: var(--dim);
+}
+
+/* Membership and moderation use a single section rail. Forms retain their
+   own native focus order and never rely on collapsed privacy controls. */
+.inner:is([data-page='me'], [data-page='admin']):has(> .tabs) {
+  display: grid;
+  grid-template-columns: minmax(185px, 20%) minmax(0, 1fr);
+  column-gap: clamp(25px, 4.5vw, 66px);
+  align-content: start;
+  align-items: start;
+}
+.inner:is([data-page='me'], [data-page='admin']):has(> .tabs) > :is(.crumb, .banner) {
+  grid-column: 1/-1;
+}
+.inner:is([data-page='me'], [data-page='admin']) > .tabs {
+  display: grid;
+  grid-template-columns: 1fr;
+  padding: 8px;
+  gap: 4px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  position: sticky;
+  top: 24px;
+}
+.inner:is([data-page='me'], [data-page='admin']) > .tabs > button {
+  justify-content: space-between;
+  text-align: left;
+  font-size: 15px;
+  min-height: 46px;
+  padding: 8px 16px;
+  border-radius: 7px;
+}
+.inner:is([data-page='me'], [data-page='admin']) > .tabs > button[aria-pressed='true'] {
+  background: #2a3b47;
+  color: #f3f4ef;
+}
+.inner:is([data-page='me'], [data-page='admin']) > .tabs > button[aria-pressed='true']:after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+.inner:is([data-page='me'], [data-page='admin']) > .tabs ~ :is(.error, .section) {
+  grid-column: 2;
+  min-width: 0;
+  margin-top: 0;
+}
+.inner:is([data-page='me'], [data-page='admin']) > .section > .section-head {
+  min-height: 48px;
+}
+.inner[data-page='studio'] form .subhead {
+  margin: 29px 0 15px;
+  padding: 23px 0 0;
+  border-top: 1px solid var(--line);
+  font: 600 21px/1.55 var(--song);
+  color: var(--text);
+}
+.inner[data-page='studio'] form .subhead + * {
+  margin-top: 0;
+}
+.inner[data-page='studio'] form .subhead + .field {
+  margin-top: 5px;
+}
+@media (min-width: 981px) and (min-height: 781px) {
+  .inner:is([data-page='studio'], [data-page='submit']) .workspace > aside {
+    position: sticky;
+    top: 25px;
+  }
+}
+@media (max-width: 815px) {
+  .inner:is([data-page='me'], [data-page='admin']):has(> .tabs) {
+    display: block;
+  }
+  .inner:is([data-page='me'], [data-page='admin']) > .tabs {
+    position: static;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 5px;
+    margin-bottom: 22px;
+    gap: 2px;
+  }
+  .inner:is([data-page='me'], [data-page='admin']) > .tabs > button {
+    font-size: 14px;
+    min-height: 41px;
+    padding: 6px 3px;
+    justify-content: center;
+    gap: 4px;
+    text-align: center;
+  }
+  .inner:is([data-page='me'], [data-page='admin']) > .tabs > button[aria-pressed='true']:after {
+    display: none;
+  }
+  .inner[data-page='admin'] > .tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 545px) {
+  .inner[data-page='admin'] > .tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .inner:is([data-page='me'], [data-page='admin']) > .tabs > button {
+    font-size: 13px;
+  }
+  .inner[data-page='studio'] form .subhead {
+    font-size: 19px;
+  }
 }

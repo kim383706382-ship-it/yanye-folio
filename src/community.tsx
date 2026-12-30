@@ -24,6 +24,7 @@ import {
   localWrite,
   readHash,
   navigate,
+  updateFilters,
   gitFetch,
   msg,
   type CommentItem,
@@ -31,7 +32,6 @@ import {
 } from './core'
 import { categories, dateText, issueApi, repo } from './library'
 import { kindLabels, stages } from './contracts'
-import { tasks } from './cases'
 import {
   Alert,
   Back,
@@ -49,7 +49,6 @@ import {
   Dialog,
 } from './ui'
 import { Confirm, GitForum, PrivateGate, Unavailable } from './gate'
-import { postsToRows } from './thread-links'
 
 type Params = { page: string; id: string; params: URLSearchParams }
 export default function Community({ page, id, params }: Params) {
@@ -80,10 +79,18 @@ function Forum({ params }: { params: URLSearchParams }) {
   const wish = params.get('tab') === 'wish',
     chosen = params.get('project') || ''
   const [project, select] = useState(chosen),
-    [q, set] = useState(''),
-    [category, pick] = useState('全部')
+    [q, set] = useState((params.get('q') || '').slice(0, 96)),
+    [category, pick] = useState(categories.find((c) => c === params.get('category')) || '全部')
   const [compose, write] = useState(params.get('new') === '1' && !!user)
-  const [road, map] = useState('全部')
+  const [road, map] = useState([...stages, '已关闭'].find((v) => v === params.get('stage')) || '全部')
+  const filtered = !!(q || project || category !== '全部' || road !== '全部')
+  function clearFilters() {
+    select('')
+    set('')
+    pick('全部')
+    map('全部')
+    updateFilters({ q: '', project: '', category: '', stage: '' })
+  }
   const items = catalog.posts.filter(
     (p) =>
       (!wish || p.stage) &&
@@ -114,7 +121,7 @@ function Forum({ params }: { params: URLSearchParams }) {
         intro={
           wish
             ? '提出你希望增加的功能，给建议投票，追踪作者的处理进度。'
-            : '讨论论文里的具体难题，交流 Skill 用法，向作者提出改进建议。'
+            : '讨论论文写作、研究方法和工具用法。'
         }
         actions={
           <>
@@ -132,15 +139,22 @@ function Forum({ params }: { params: URLSearchParams }) {
         <div className="callout">
           <div>
             <span className="eyebrow">来自改稿案例</span>
-            <h3>{topic}</h3>
+            <h2>{topic}</h2>
           </div>
           <Button onClick={open}>以此为题</Button>
         </div>
       )}
-      <div className="workspace">
+      <div className="workspace forum-layout">
         <article>
           <div className="toolbar">
-            <select aria-label="按项目查看" value={project} onChange={(e) => select(e.target.value)}>
+            <select
+              aria-label="按项目查看"
+              value={project}
+              onChange={(e) => {
+                select(e.target.value)
+                updateFilters({ project: e.target.value })
+              }}
+            >
               <option value="">所有项目</option>
               {catalog.projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -148,16 +162,33 @@ function Forum({ params }: { params: URLSearchParams }) {
                 </option>
               ))}
             </select>
-            <Query value={q} onChange={set} placeholder="搜索标题或内容" />
+            <Query
+              value={q}
+              onChange={(s) => {
+                set(s)
+                updateFilters({ q: s })
+              }}
+              placeholder="搜索标题或内容"
+            />
           </div>
           {wish ? (
             <Tabs
               names={['全部', ...stages, ...(offline ? ['已关闭'] : [])]}
               value={road}
-              onSelect={map}
+              onSelect={(value) => {
+                map(value)
+                updateFilters({ stage: value === '全部' ? '' : value })
+              }}
             />
           ) : (
-            <Tabs names={['全部', ...categories]} value={category} onSelect={pick} />
+            <Tabs
+              names={['全部', ...categories]}
+              value={category}
+              onSelect={(value) => {
+                pick(value)
+                updateFilters({ category: value === '全部' ? '' : value })
+              }}
+            />
           )}
           <div className="rows">
             {items.map((p) => (
@@ -182,18 +213,18 @@ function Forum({ params }: { params: URLSearchParams }) {
               <Pending />
             ) : !items.length && !offline ? (
               <Empty
-                title={
-                  q || category !== '全部' || road !== '全部'
-                    ? '暂时没有匹配的内容'
-                    : wish
-                      ? '还没有公开的愿望'
-                      : '这里还没有公开讨论'
-                }
+                title={filtered ? '暂时没有匹配的内容' : wish ? '还没有公开的愿望' : '这里还没有公开讨论'}
               >
-                {!offline && (
-                  <Button className="quiet" onClick={open}>
-                    {wish ? '添加一条愿望' : '分享你的第一个问题'}
+                {filtered ? (
+                  <Button className="quiet" onClick={clearFilters}>
+                    清除筛选条件
                   </Button>
+                ) : (
+                  <p>
+                    {wish
+                      ? '写下想解决的具体问题，其他人可以为它投票。'
+                      : '点击「发起讨论」，说说你在写哪一节、卡在了哪一步。'}
+                  </p>
                 )}
               </Empty>
             ) : null}
@@ -202,21 +233,19 @@ function Forum({ params }: { params: URLSearchParams }) {
           {compose && offline && (
             <GitHubCompose topic={topic} filter={filter} close={() => write(false)} />
           )}
-          <Section title="从改稿案例开始" sub="先看看其他研究情境中，同一个问题可以怎样处理。">
-            {tasks.map((t, i) => (
-              <RowLink key={i} title={t.problem} to={'case/' + i} meta={t.label} />
-            ))}
-          </Section>
         </article>
         <aside>
-          <h3>{wish ? '愿望如何推进' : '讨论提示'}</h3>
+          <h2>{wish ? '愿望如何推进' : '讨论提示'}</h2>
           <p className="muted">
             {wish
               ? '登录后可以投票和撤回。作者和站长可更新进度，已发布的建议会标明对应的更新记录。'
-              : '请交代写作任务、已尝试的方法和具体困难。公开讨论请隐去研究对象、未发表数据和个人信息。'}
+              : '公开讨论请隐去研究对象、未发表数据和个人信息。需要附稿件时，使用私人投稿。'}
           </p>
           <Link to="submit" className="side-link">
             私人投稿给站长 <ChevronRight size={15} />
+          </Link>
+          <Link to="cases" className="side-link">
+            浏览改稿案例 <ChevronRight size={15} />
           </Link>
           <Link to="contributions" className="side-link">
             社区贡献 <ChevronRight size={15} />

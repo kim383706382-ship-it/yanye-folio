@@ -40,6 +40,12 @@ try {
     ['ppt', 'PowerPoint', 'pptx'],
   ]) {
     const filename = 'literature-review.' + ext
+    await go('resources')
+    await download(
+      p.locator('.resource-card').getByRole('button', { name: '下载 ' + label, exact: true }),
+      filename,
+      fileHashes['skills/ld-skill/assets/literature-review/' + filename],
+    )
     await go('resource/' + id)
     await p.locator('.preview img').click()
     await p.locator('dialog img').waitFor()

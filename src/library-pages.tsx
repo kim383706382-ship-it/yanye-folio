@@ -9,7 +9,6 @@ import {
   FileSpreadsheet,
   Highlighter,
   Layers,
-  MessageSquare,
   Plus,
   Presentation,
   ScanText,
@@ -53,7 +52,7 @@ import {
   secondary,
   type Skill,
 } from './library'
-import { useApp, navigate, gitFetch, type News } from './core'
+import { useApp, navigate, gitFetch, updateFilters, type News } from './core'
 
 const iconMap = [BookOpen, Layers, ClipboardList, ScanText]
 export function Skills({ params }: { params: URLSearchParams }) {
@@ -61,7 +60,15 @@ export function Skills({ params }: { params: URLSearchParams }) {
   const [filter, setF] = useState(
     topics.includes(params.get('task') || '') ? params.get('task')! : '全部',
   )
-  const [q, set] = useState('')
+  const [q, set] = useState((params.get('q') || '').slice(0, 96))
+  function choose(tag: string) {
+    setF(tag)
+    updateFilters({ task: tag === '全部' ? '' : tag })
+  }
+  function query(value: string) {
+    set(value)
+    updateFilters({ q: value })
+  }
   const show = catalog.projects.filter(
     (p) =>
       (filter === '全部' || p.topics.includes(filter)) &&
@@ -77,7 +84,7 @@ export function Skills({ params }: { params: URLSearchParams }) {
     <>
       <Banner
         title="Skill 广场"
-        intro="按正在写的章节找工具，先看案例，再决定用哪一个。"
+        intro="按写作任务选择工具，查看用法、作者和安装说明。"
         art="book"
         actions={
           status === 'static' || status === 'error' || (status === 'ready' && !catalog.access.posting) ? (
@@ -98,67 +105,19 @@ export function Skills({ params }: { params: URLSearchParams }) {
           )
         }
       />
-      <div className="toolbar">
-        <Tabs names={['全部', ...topics]} value={filter} onSelect={setF} />
-        <Query value={q} onChange={set} placeholder="搜索名称或作者" />
+      <div className="toolbar catalogue-filters">
+        <Tabs label="按写作任务筛选" names={['全部', ...topics]} value={filter} onSelect={choose} />
+        <Query value={q} onChange={query} placeholder="搜索名称或作者" />
       </div>
-      {local.length > 0 && (
-        <div className="feature-list">
-          {local.map((s) => (
-            <Link to={'skill/' + s.id} key={s.id} className="feature">
-              <div className="feature-mark">
-                <BookOpen size={30} strokeWidth={1.1} />
-              </div>
-              <div>
-                <div className="eyebrow">
-                  {s.owner}　·　{s.kind === 'member' ? '社区项目' : '首批项目'}
-                </div>
-                <h2>{s.name}</h2>
-                <p>{s.subtitle}</p>
-                <p className="summary">{s.summary}</p>
-                <div className="chips">
-                  {s.topics.map((t) => (
-                    <span key={t}>{t}</span>
-                  ))}
-                </div>
-              </div>
-              <ChevronRight size={20} />
-            </Link>
-          ))}
-        </div>
-      )}
-      {ext.length > 0 && (
-        <Section title="外部开源项目" sub="按写作任务整理的公开项目索引。可先查看原作者的说明和许可。">
-          <div className="skill-grid">
-            {ext.map((s) => {
-              const Icon = iconMap[Math.max(0, topics.indexOf(s.topics[0]))]
-              return (
-                <Link className="skill-card" key={s.id} to={'skill/' + s.id}>
-                  <div className="card-top">
-                    <Icon size={22} strokeWidth={1.55} />
-                    <span className="meta">{s.topics[0]}</span>
-                  </div>
-                  <h3>{s.subtitle}</h3>
-                  <div className="english">{s.name}</div>
-                  <p>{s.summary}</p>
-                  <div className="row-between">
-                    <span className="meta">
-                      {s.owner} · {s.license}
-                    </span>
-                    <ChevronRight size={17} />
-                  </div>
-                </Link>
-              )
-            })}
-          </div>
-        </Section>
-      )}
+      {local.length > 0 && <ProjectList label="社区项目" items={local} />}
+      {ext.length > 0 && <ProjectList label="外部开源项目" items={ext} />}
       {!show.length && (
         <Empty title="未找到符合条件的 Skill">
           <Button
             onClick={() => {
               set('')
               setF('全部')
+              updateFilters({ task: '', q: '' })
             }}
           >
             查看全部
@@ -166,6 +125,42 @@ export function Skills({ params }: { params: URLSearchParams }) {
         </Empty>
       )}
     </>
+  )
+}
+function ProjectList({ label, items }: { label: string; items: Skill[] }) {
+  return (
+    <section className="project-list">
+      <div className="list-heading">
+        <h2>{label}</h2>
+        <span>{items.length} 个</span>
+      </div>
+      {items.map((s) => {
+        const Icon = iconMap[Math.max(0, topics.indexOf(s.topics[0]))]
+        const isLD = s.id === 'ld-skill'
+        return (
+          <div className="project-item" key={s.id}>
+            <Link to={'skill/' + s.id} className="project-line">
+              <span aria-hidden="true" className={'shelf-mark ' + (isLD ? 'mark-0' : '')}>
+                {isLD ? <em>LD</em> : <Icon size={22} />}
+              </span>
+              <div className="project-identity">
+                <h3>{s.name}</h3>
+                <span>{s.owner}</span>
+              </div>
+              <div className="project-usage">
+                <strong>{s.subtitle}</strong>
+                <p>{s.summary}</p>
+              </div>
+              <div className="project-labels">
+                <span>{s.topics.length === topics.length ? '全部写作任务' : s.topics.join(' · ')}</span>
+                <small>{s.kind === 'index' ? s.license : '版本 ' + s.version}</small>
+              </div>
+              <ChevronRight size={17} aria-hidden="true" />
+            </Link>
+          </div>
+        )
+      })}
+    </section>
   )
 }
 export function Missing() {
@@ -183,12 +178,20 @@ export function Missing() {
     </>
   )
 }
-export function SkillPage({ id }: { id: string }) {
+export function SkillPage({ id, params }: { id: string; params: URLSearchParams }) {
+  const [view, toggle] = useState(params.get('view') || 'overview')
   const { catalog, user } = useApp()
   const s = catalog.projects.find((p) => p.id === id)
   if (!s) return <Missing />
   const ld = id === 'ld-skill',
     ext = s.kind === 'index'
+  const sections = [
+    ['overview', '项目概览'],
+    ...(s.topics.length ? [['cases', '改稿案例']] : []),
+    ...(ld ? [['templates', '配套模板']] : []),
+    ['threads', '讨论'],
+  ]
+  const tab = sections.find((x) => x[0] === view) || sections[0]
   const authorRoute = 'author/' + encodeURIComponent(s.ownerId || s.owner)
   return (
     <>
@@ -197,7 +200,7 @@ export function SkillPage({ id }: { id: string }) {
         title={s.name}
         kicker={ext ? '外部开源项目' : s.subtitle}
         intro={s.summary}
-        art="book"
+        art="none"
         actions={
           <>
             {ld ? (
@@ -213,10 +216,7 @@ export function SkillPage({ id }: { id: string }) {
               </External>
             )}
             <Save target={'skill/' + id} />
-            <Link to={'forum?project=' + id} className="btn">
-              <MessageSquare size={16} />
-              项目讨论
-            </Link>
+
             {user && (user.id === s.ownerId || (user.admin && ld)) && !ext && (
               <Link className="btn" to={'studio/' + s.id}>
                 管理项目
@@ -225,80 +225,99 @@ export function SkillPage({ id }: { id: string }) {
           </>
         }
       />
-      <div className="details">
+      <div className="details project-detail">
         <article>
-          {ld ? (
-            <Section title="从哪一步开始">
-              <div className="pair">
-                <Link to="case/1" className="choice">
-                  <SquarePen size={23} />
-                  <h3>论文写作</h3>
-                  <p>带着研究问题、材料或原稿，尝试中英文起草、假设推导和逐段修改。</p>
-                  <span>
-                    读改稿案例 <ChevronRight size={15} />
-                  </span>
-                </Link>
-                <Link to="resources" className="choice">
-                  <FileSpreadsheet size={23} />
-                  <h3>文献综述</h3>
-                  <p>整理论文证据，核对原文位置，制作可编辑的 Excel、PPT 与汇报 PDF。</p>
-                  <span>
-                    看模板与字段 <ChevronRight size={15} />
-                  </span>
-                </Link>
-              </div>
-            </Section>
-          ) : (
-            <Section title="使用说明">
-              <p className="prose">{s.instructions}</p>
-              {ext && (
-                <p className="muted">
-                  本条目是公开资料索引。项目由 {s.owner} 独立维护，研页没有代替作者提交或审核其安装包。
-                </p>
+          <Tabs
+            names={sections.map((x) => x[1])}
+            value={tab[1]}
+            label="项目栏目"
+            onSelect={(name) => {
+              const target = sections.find((x) => x[1] === name)?.[0] || 'overview'
+              updateFilters({ view: target === 'overview' ? '' : target })
+              toggle(target)
+            }}
+          />
+          {tab[0] === 'overview' && (
+            <>
+              {ld ? (
+                <Section title="选择写作任务">
+                  <div className="pair">
+                    <Link to="case/1" className="choice">
+                      <SquarePen size={23} />
+                      <h3>论文写作</h3>
+                      <p>带着研究问题、材料或原稿，尝试中英文起草、假设推导和逐段修改。</p>
+                      <span>
+                        读改稿案例 <ChevronRight size={15} />
+                      </span>
+                    </Link>
+                    <Link to="resources" className="choice">
+                      <FileSpreadsheet size={23} />
+                      <h3>文献综述</h3>
+                      <p>整理论文证据，核对原文位置，制作可编辑的 Excel、PPT 与汇报 PDF。</p>
+                      <span>
+                        查看综述模板 <ChevronRight size={15} />
+                      </span>
+                    </Link>
+                  </div>
+                </Section>
+              ) : (
+                <Section title="使用说明">
+                  <p className="prose">{s.instructions}</p>
+                  {ext && (
+                    <p className="muted">
+                      本条目是公开资料索引。项目由 {s.owner}{' '}
+                      独立维护，研页没有代替作者提交或审核其安装包。
+                    </p>
+                  )}
+                </Section>
+              )}
+              {s.caseText && (
+                <Section title="作者示例">
+                  <p className="prose">{s.caseText}</p>
+                </Section>
+              )}
+              {s.prompt && (
+                <Section title="作者指令">
+                  <Prompt text={s.prompt} />
+                </Section>
+              )}
+              {s.use && !ld && (
+                <Section title="试用方法">
+                  <p className="prose">{s.use}</p>
+                </Section>
+              )}
+            </>
+          )}
+          {tab[0] === 'cases' && (
+            <Section title="对照原稿与修订稿">
+              {tasks.map(
+                (t, i) =>
+                  s.topics.includes(t.label) && (
+                    <RowLink key={i} title={t.article} sub={t.problem} to={'case/' + i} meta={t.label} />
+                  ),
               )}
             </Section>
           )}
-          {s.caseText && (
-            <Section title="作者示例">
-              <p className="prose">{s.caseText}</p>
-            </Section>
-          )}
-          {s.prompt && (
-            <Section title="作者指令">
-              <Prompt text={s.prompt} />
-            </Section>
-          )}
-          {s.use && !ld && (
-            <Section title="试用方法">
-              <p className="prose">{s.use}</p>
-            </Section>
-          )}
-          <Section title={ld ? '改稿案例' : '相关写作案例'}>
-            {tasks.map(
-              (t, i) =>
-                s.topics.includes(t.label) && (
-                  <RowLink key={i} title={t.article} sub={t.problem} to={'case/' + i} meta={t.label} />
-                ),
-            )}
-          </Section>
-          {ld && (
-            <Section title="模板下载">
+          {tab[0] === 'templates' && (
+            <Section title="文献综述模板" sub="选择文件查看预览和使用说明，模板可以直接下载。">
               <TemplateList />
             </Section>
           )}
-          <Section
-            title="项目讨论"
-            action={
-              <Link className="text-link" to={'forum?project=' + s.id}>
-                进入论坛
-              </Link>
-            }
-          >
-            {postsToRows(
-              catalog.posts.filter((p) => p.project === s.id).slice(0, 3),
-              '还没有与该项目关联的帖子。',
-            )}
-          </Section>
+          {tab[0] === 'threads' && (
+            <Section
+              title="项目讨论"
+              action={
+                <Link className="text-link" to={'forum?project=' + s.id}>
+                  进入论坛
+                </Link>
+              }
+            >
+              {postsToRows(
+                catalog.posts.filter((p) => p.project === s.id).slice(0, 3),
+                '还没有与该项目关联的帖子。',
+              )}
+            </Section>
+          )}
         </article>
         <aside>
           <h3>项目信息</h3>
@@ -397,9 +416,17 @@ export function Prompts({ params }: { params: URLSearchParams }) {
       <Back title="指令库" href="resources" name="资源库" />
       <Banner
         title="写作指令库"
-        intro="选择当前任务，复制指令，并在本地对话中附上你有权使用的研究材料。"
+        intro="按写作任务选一条指令，在本地对话中附上你有权使用的材料。"
+        art="none"
       />
-      <Tabs names={topics} value={topics[i]} onSelect={(s) => setI(topics.indexOf(s))} />
+      <Tabs
+        names={topics}
+        value={topics[i]}
+        onSelect={(s) => {
+          setI(topics.indexOf(s))
+          updateFilters({ task: s })
+        }}
+      />
       <Section title={tasks[i].article}>
         <Prompt text={prompts[i]} />
       </Section>
@@ -439,38 +466,43 @@ export function CasePage({ id }: { id: string }) {
   )
   return (
     <>
-      <Back title="改稿案例" />
-      <div className="reading">
-        <div className="reading-meta">
-          <span>{t.label}</span>
-          <span>教学示例 · 虚构材料</span>
+      <Back title={t.label} href="cases" name="改稿案例" />
+      <div className="chapter-intro">
+        <div className="reading">
+          <h1>{t.article}</h1>
+          <p className="lead">{t.problem}</p>
         </div>
-        <h1>{t.article}</h1>
-        <p className="lead">{t.problem}</p>
+        <Save target={'case/' + i} />
       </div>
       <div className="comparison">
         <div className="compare-tools">
-          <button onClick={() => setSplit(0)} aria-pressed={split === 0}>
-            只看原稿
-          </button>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={1}
-            value={split}
-            aria-label="调整原稿与修订稿的对比宽度"
-            aria-valuetext={
-              split === 0 ? '只看原稿' : split === 100 ? '只看修订稿' : '修订稿占 ' + split + '%'
-            }
-            onChange={(e) => setSplit(+e.target.value)}
-          />
-          <button onClick={() => setSplit(100)} aria-pressed={split === 100}>
-            只看修订稿
-          </button>
-          <button onClick={() => setSplit(50)} aria-pressed={split === 50}>
-            对照
-          </button>
+          <div role="group" aria-label="阅读方式" className="reading-mode">
+            <button onClick={() => setSplit(0)} aria-pressed={split === 0}>
+              只看原稿
+            </button>
+            <button onClick={() => setSplit(50)} aria-pressed={split > 0 && split < 100}>
+              对照
+            </button>
+            <button onClick={() => setSplit(100)} aria-pressed={split === 100}>
+              只看修订稿
+            </button>
+          </div>
+          <label className="column-balance">
+            调整栏宽
+            <input
+              type="range"
+              min={30}
+              max={70}
+              step={1}
+              value={split === 0 || split === 100 ? 50 : split}
+              disabled={split === 0 || split === 100}
+              aria-label="调整原稿与修订稿的对比宽度"
+              aria-valuetext={
+                split === 0 ? '只看原稿' : split === 100 ? '只看修订稿' : '修订稿占 ' + split + '%'
+              }
+              onChange={(e) => setSplit(+e.target.value)}
+            />
+          </label>
         </div>
         <div
           className={'versions ' + (split === 0 || split === 100 ? 'single' : '')}
@@ -508,8 +540,11 @@ export function CasePage({ id }: { id: string }) {
           </Button>
         )}
       </div>
-      <div className="narrow">
-        <Section title="用自己的段落试一遍" action={<Save target={'case/' + i} />}>
+      <p className="example-note">
+        虚构教学示例{split > 0 ? '　·　点击修订稿中的标记句可展开或收起批注' : ''}
+      </p>
+      <div className="reading-next">
+        <Section title="用自己的段落试一遍">
           <Prompt text={prompts[i]} />
           <div className="actions">
             <Link className="btn primary" to={'skills?task=' + encodeURIComponent(t.label)}>
@@ -547,10 +582,19 @@ function TemplateList() {
     </>
   )
 }
-export function Resources() {
+export function Resources({ params }: { params: URLSearchParams }) {
   const { catalog } = useApp()
-  const [q, set] = useState(''),
-    [filter, select] = useState('全部')
+  const names = ['全部', 'LD 模板', '社区共享']
+  const [q, set] = useState((params.get('q') || '').slice(0, 96))
+  const [filter, select] = useState(names.find((n) => n === params.get('type')) || '全部')
+  function scope(name: string) {
+    select(name)
+    updateFilters({ type: name === '全部' ? '' : name })
+  }
+  function query(value: string) {
+    set(value)
+    updateFilters({ q: value })
+  }
   const rows = catalog.files.filter(
     (t) =>
       (filter === '全部' || (filter === '社区共享' ? !t.cover : !!t.cover)) &&
@@ -562,55 +606,72 @@ export function Resources() {
     <>
       <Banner
         title="资源库"
-        intro="预览学术写作模板、复制指令，或分享你整理的研究工具。"
-        art="sheets"
+        intro="免费下载模板，或向站长提交自己的资料。"
         actions={
           <>
-            <Link to="prompts" className="btn primary">
+            <Link to="prompts" className="btn">
               <ClipboardList size={17} />
               写作指令库
             </Link>
-            <Link to="submit" className="btn">
+            <Link to="submit" className="btn primary">
               <Plus size={16} />
-              投稿给站长
+              私人投稿
             </Link>
           </>
         }
       />
-      <div className="toolbar">
-        <Tabs names={['全部', 'LD 模板', '社区共享']} value={filter} onSelect={select} />
-        <Query value={q} onChange={set} placeholder="搜索资源" />
+      <div className="toolbar catalogue-filters">
+        <Tabs label="按资源来源筛选" names={names} value={filter} onSelect={scope} />
+        <Query value={q} onChange={query} placeholder="搜索资源名称或格式" />
       </div>
       <div className="resource-grid">
         {rows.map((t) => (
-          <Link to={'resource/' + t.id} className="resource-card" key={t.id}>
-            <div className="thumb">
-              <div className="paper-thumb">
+          <article className="resource-card" key={t.id}>
+            <Link to={'resource/' + t.id} className="thumb" aria-label={'预览' + t.title}>
+              <div className="paper-thumb" aria-hidden="true">
                 {t.id === 'ppt' ? <Presentation size={38} /> : <FilesArt />}
                 <span>{t.type}</span>
               </div>
               {t.cover && <TemplateCover url={t.cover} alt={t.title + '预览'} />}
-            </div>
+            </Link>
             <div className="card-content">
               <div className="eyebrow">
-                {t.type}　·　{t.cover ? 'LD Skill' : '社区共享'}
+                {t.type}　·　{t.cover ? 'LD Skill' : t.author || '社区共享'}
               </div>
-              <h2>{t.title}</h2>
+              <h2>
+                <Link to={'resource/' + t.id}>{t.title}</Link>
+              </h2>
               <p>{t.desc}</p>
+              <div className="actions">
+                {t.cover ? (
+                  <TemplateDownload url={t.href} label={'下载 ' + t.type} />
+                ) : (
+                  <DownloadLink href={t.href} primary label={'下载 ' + t.type} />
+                )}
+                <Link className="text-link" to={'resource/' + t.id}>
+                  {t.cover ? '预览与说明' : '来源与许可'}
+                  <ChevronRight size={15} />
+                </Link>
+              </div>
             </div>
-          </Link>
+          </article>
         ))}
       </div>
-      {!rows.length && (
+      {rows.length === 0 && (
         <Empty title={q ? '没有匹配的资源' : '暂时没有公开的社区投稿'}>
-          经过授权和审核的作品会展示在这里。
+          <p>{q ? '试试 Excel、PPT 或文献。' : '经投稿人授权并通过审核的资料会显示在这里。'}</p>
+          <Button
+            className="quiet"
+            onClick={() => {
+              set('')
+              select('全部')
+              updateFilters({ q: '', type: '' })
+            }}
+          >
+            查看全部资源
+          </Button>
         </Empty>
       )}
-      <Section title="写作任务">
-        {tasks.map((t, i) => (
-          <RowLink key={i} title={t.article} to={'case/' + i} meta={t.label} />
-        ))}
-      </Section>
     </>
   )
 }
@@ -697,12 +758,12 @@ export function Install() {
       <Back title="本地安装" href="skill/ld-skill" name="LD Skill" />
       <Banner
         title="安装 LD Skill"
-        intro="把 Skill 放入研究项目目录，之后就能在 Codex 中用同一组指令处理写作与文献。"
-        art="sheets"
+        intro="下载到本地项目，核对路径，再用一条指令确认 Codex 已识别。"
+        art="none"
       />
       <div className="narrow install">
         <Section title="取得安装包">
-          <p className="prose">当前收录版本 {s.version}。请先查看来源和说明，再下载完整压缩包。</p>
+          <p className="prose">当前版本 {s.version}。下载前请确认项目来源与说明。</p>
           <div className="actions">
             {s.download && <DownloadLink href={s.download} primary label="下载 ZIP 安装包" />}
             {s.download === ldZip && import.meta.env.VITE_FOLIO_DIRECT === 'yes' && (
@@ -797,13 +858,16 @@ export function Updates({ params }: { params: URLSearchParams }) {
   const project = (id: string) => catalog.projects.find((p) => p.id === id)?.name || '研页公告'
   return (
     <>
-      <Banner
-        title="更新记录"
-        intro="查看项目发布说明和社区公告，回到对应的安装与讨论页面。"
-        art="road"
-      />
+      <Banner title="更新记录" intro="查看社区公告和各个项目的版本变化。" art="none" />
       <div className="toolbar">
-        <select aria-label="选择项目" value={f} onChange={(e) => set(e.target.value)}>
+        <select
+          aria-label="选择项目"
+          value={f}
+          onChange={(e) => {
+            set(e.target.value)
+            updateFilters({ project: e.target.value, item: '' })
+          }}
+        >
           <option value="">所有更新</option>
           <option value="@site">研页公告</option>
           {catalog.projects

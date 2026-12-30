@@ -23,6 +23,7 @@
     "bundle:worker": "wrangler deploy --dry-run",
     "build:static": "node scripts/static.mjs",
     "test:public": "node test/public.mjs",
+    "test:layout": "node test/layout.mjs",
     "test:downloads": "node test/downloads.mjs",
     "setup:github": "node scripts/github-setup.mjs",
     "test:identity": "node test/identity.mjs",

@@ -6,15 +6,15 @@
 
 从一段难写的论文出发，比较改稿前后，查找合适的工具和模板。
 
-[打开研页](https://kim383706382-ship-it.github.io/yanye-folio/)　·　[浏览 Skill](https://kim383706382-ship-it.github.io/yanye-folio/#/skills)　·　[下载模板](https://kim383706382-ship-it.github.io/yanye-folio/#/resources)　·　[写作论坛](https://kim383706382-ship-it.github.io/yanye-folio/#/forum)　·　[私人投稿](https://yanye-folio.yanye-community.workers.dev/#/submit)
+[打开研页](https://kim383706382-ship-it.github.io/yanye-folio/)　·　[改稿案例](https://kim383706382-ship-it.github.io/yanye-folio/#/cases)　·　[浏览 Skill](https://kim383706382-ship-it.github.io/yanye-folio/#/skills)　·　[下载模板](https://kim383706382-ship-it.github.io/yanye-folio/#/resources)　·　[写作论坛](https://kim383706382-ship-it.github.io/yanye-folio/#/forum)　·　[私人投稿](https://yanye-folio.yanye-community.workers.dev/#/submit)
 
 </div>
 
-[![夜读首页。蓝灰色书页上方是检索框和四项写作任务。](docs/night.jpg)](https://kim383706382-ship-it.github.io/yanye-folio/)
+[![研页夜读首页。打开的书与搜索框并排，下方按文献综述、假设推导、研究设计和结果解读展示改稿案例。](docs/night.jpg)](https://kim383706382-ship-it.github.io/yanye-folio/)
 
 ## 先试一个写作问题
 
-在首页搜索「员工建言」，打开[从领导授权到员工建言](https://kim383706382-ship-it.github.io/yanye-folio/#/case/1)。原稿从领导授权直接跳到了员工提出建议。读修订稿时，点一下高亮的句子，看看中间补了哪一步。
+在首页按 `/` 或点搜索框，搜索「员工建言」，打开[从领导授权到员工建言](https://kim383706382-ship-it.github.io/yanye-folio/#/case/1)。原稿从领导授权直接跳到了员工提出建议。读修订稿时，点一下高亮的句子，看看中间补了哪一步。
 
 | 正在做的事 | 从这里开始 |
 | --- | --- |
